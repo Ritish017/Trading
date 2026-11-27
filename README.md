@@ -69,6 +69,7 @@ To connect real live market data from your Upstox Developer Account:
 ## Subsystem Documentation
 
 - [docs/UPSTOX_INTEGRATION.md](file:///c:/Tradinf2/docs/UPSTOX_INTEGRATION.md)
+- [crypto/README.md](file:///c:/Tradinf2/crypto/README.md) — APEX Crypto Quantitative Terminal & Dual Council
 - [ARCHITECTURE.md](file:///c:/Tradinf2/ARCHITECTURE.md)
 - [API.md](file:///c:/Tradinf2/API.md)
 - [DATA_MODEL.md](file:///c:/Tradinf2/DATA_MODEL.md)
@@ -106,3 +107,11 @@ npm run dev
 ```
 
 Open `http://localhost:3000` in your browser. Press `Ctrl + K` to bring up the Command Palette.
+
+### Run APEX Crypto Terminal (Port 5173)
+```bash
+cd crypto
+npm install
+npm run dev
+```
+Open `http://localhost:5173` for the Crypto Trading Terminal, QuantPilot Inbound Signal Adapter, and Dual Executive Council.

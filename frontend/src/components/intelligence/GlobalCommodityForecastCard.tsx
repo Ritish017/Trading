@@ -1,3 +1,4 @@
+import { getAuthHeaders } from '../../utils/auth';
 import React, { useState, useEffect } from 'react';
 import { 
   Sparkles, 
@@ -158,6 +159,7 @@ export const GlobalCommodityForecastCard: React.FC = () => {
     try {
       const res = await fetch(`/api/market-intelligence/forecast/generate/${selectedInst}`, {
         method: 'POST',
+        headers: getAuthHeaders(),
       });
       if (res.ok) {
         const data = await res.json();

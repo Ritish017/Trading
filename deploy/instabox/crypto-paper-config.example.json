@@ -1,0 +1,8 @@
+{
+  "capital_usd": 10000,
+  "max_position_fraction": 0.05,
+  "max_drawdown_fraction": 0.10,
+  "fee_bps": 40,
+  "slippage_bps": 10,
+  "validated_symbols": []
+}

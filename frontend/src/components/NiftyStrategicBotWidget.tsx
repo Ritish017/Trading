@@ -715,7 +715,7 @@ export const NiftyStrategicBotWidget: React.FC = () => {
               </label>
               <input
                 type="password"
-                placeholder="ibk_xxxxxxxxxxxxxxxxxxxxxxxx"
+                placeholder="Instabox API key"
                 value={instaboxKeyInput}
                 onChange={(e) => setInstaboxKeyInput(e.target.value)}
                 className="w-full bg-stone-900 border border-stone-700 rounded-xl px-3 py-2 text-xs font-mono text-white placeholder-stone-600 focus:outline-none focus:border-sky-500"

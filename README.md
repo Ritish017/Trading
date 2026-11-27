@@ -1,5 +1,7 @@
 # APEX — PERSONAL AI QUANT & TRADING RESEARCH LAB
 
+[Run APEX locally on Windows](SETUP.md)
+
 A production-quality personal quantitative research workstation, event-driven backtesting platform, real-time paper trading simulator, and AI research assistant designed specifically for Indian Equities (NSE / BSE).
 
 > [!NOTE]
@@ -96,7 +98,7 @@ cp backend/.env.example .env
 
 ### Run FastAPI Backend
 ```bash
-uvicorn backend.app.main:app --reload --port 8000
+uvicorn backend.app.main:app --reload --port 8001
 ```
 
 ### Run React Frontend
@@ -106,7 +108,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000` in your browser. Press `Ctrl + K` to bring up the Command Palette.
+Open `http://localhost:5174` in your browser. Press `Ctrl + K` to bring up the Command Palette.
 
 ### Run APEX Crypto Terminal (Port 5173)
 ```bash

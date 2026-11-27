@@ -334,8 +334,15 @@ def test_backtest_hypothesis_evaluation():
     assert len(evaluated_df) == 50
 
 @pytest.mark.asyncio
-async def test_copilot_evidence_grounded_fallback():
+async def test_copilot_evidence_grounded_fallback(monkeypatch):
+    from backend.app.ai_engine import agents
+
+    async def provider_unavailable(*args, **kwargs):
+        raise OSError("fixture provider disconnected")
+
+    monkeypatch.setattr(agents, "_call_gemini_async", provider_unavailable)
     copilot = StrategyCopilotAgent(api_key=None)
+    copilot.client = object()
     eval_res = {
         "strategy_id": "EMA_GOLDEN_CROSS",
         "strategy_name": "EMA Golden Cross",

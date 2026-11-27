@@ -19,6 +19,7 @@ Verifies:
 import asyncio
 import os
 import pytest
+import pytest_asyncio
 from unittest.mock import AsyncMock, patch
 
 from backend.app.main import (
@@ -41,7 +42,7 @@ from backend.app.worker import (
 # 1. FastAPI app_lifespan Tests (backend/app/main.py)
 # ===========================================================================
 
-@pytest.fixture(autouse=True)
+@pytest_asyncio.fixture(autouse=True)
 async def setup_app_lifecycle():
     """Ensure app components and market data provider are initialized before testing lifespans."""
     await ensure_initialized()

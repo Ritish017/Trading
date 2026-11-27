@@ -1,0 +1,110 @@
+import { useEffect, useState } from 'react';
+import IndiaTrading from './App';
+import CommodityMonitor from './CommodityMonitor';
+import CryptoPaperStatus from './CryptoPaperStatus';
+import PaperAutomationControls from './PaperAutomationControls';
+import { setApiAuthToken } from './utils/auth';
+import './workspace.css';
+
+const tabs = ['India Trading', 'Crypto', 'Trading Setup'] as const;
+const paths = ['india', 'crypto', 'setup'];
+const fields = [
+  ['indiaWatchlist', 'India watchlist', 'NIFTY, RELIANCE, GOLD'],
+  ['cryptoWatchlist', 'Crypto watchlist', 'BTC/USDT, ETH/USDT'],
+  ['sessions', 'Preferred markets and sessions', 'India opening session, crypto daily close'],
+  ['strategies', 'Strategy presets', 'Trend following'],
+  ['positionSize', 'Position-sizing rules', 'Maximum allocation per paper position'],
+  ['riskLimits', 'Risk limits', 'Daily loss limit and maximum open positions'],
+  ['journalTags', 'Journal tags', 'Breakout, replay, review'],
+] as const;
+type Setup = Partial<Record<typeof fields[number][0], string>>;
+const setupKey = 'apex.trading-setup.v1';
+
+function readSetup(): Setup {
+  try { return JSON.parse(localStorage.getItem(setupKey) || '{}') || {}; }
+  catch { return {}; }
+}
+
+function activeTab() {
+  const index = paths.indexOf(window.location.hash.slice(1));
+  return index < 0 ? 0 : index;
+}
+
+export default function WorkspaceShell() {
+  const [selected, setSelected] = useState(activeTab);
+  const [visited, setVisited] = useState(() => new Set([activeTab()]));
+  const [setup, setSetup] = useState(readSetup);
+  const [message, setMessage] = useState('');
+  const [accessRevision, setAccessRevision] = useState(0);
+  const [savedWatchlists, setSavedWatchlists] = useState(readSetup);
+  const [accessKey, setAccessKey] = useState('');
+  const [accessMessage, setAccessMessage] = useState('');
+  const [commoditiesOpen, setCommoditiesOpen] = useState(false);
+  useEffect(() => {
+    function select() {
+      const index = activeTab();
+      setSelected(index);
+      setVisited((previous) => new Set([...previous, index]));
+    }
+    window.addEventListener('hashchange', select);
+    return () => window.removeEventListener('hashchange', select);
+  }, []);
+
+  const cryptoBase = (import.meta as ImportMeta & { env: Record<string, string> }).env.VITE_APEX_CRYPTO_URL
+    || (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+      ? 'http://localhost:5173' : '/crypto/');
+  const cryptoUrl = new URL(cryptoBase, window.location.origin);
+  if (savedWatchlists.cryptoWatchlist) cryptoUrl.searchParams.set('watchlist', savedWatchlists.cryptoWatchlist);
+
+  return (
+    <div className="apex-workspaces">
+      <nav aria-label="Trading workspaces">
+        {tabs.map((tab, index) => <a key={tab} href={`#${paths[index]}`}
+          aria-current={selected === index ? 'page' : undefined}>{tab}</a>)}
+      </nav>
+      {visited.has(0) && <section hidden={selected !== 0}>
+        <details className="apex-commodity-details" onToggle={(event) => setCommoditiesOpen(event.currentTarget.open)}>
+          <summary>MCX commodity monitor</summary>
+          {commoditiesOpen && selected === 0 && <CommodityMonitor />}
+        </details>
+        <IndiaTrading accessRevision={accessRevision} watchlist={savedWatchlists.indiaWatchlist} />
+      </section>}
+      {visited.has(1) && <section hidden={selected !== 1}>
+        {selected === 1 && <CryptoPaperStatus />}
+        <iframe className="apex-crypto-frame" src={cryptoUrl.href} title="APEX Crypto workspace" />
+      </section>}
+      {selected === 2 && <main className="apex-setup">
+        <h1>Trading Setup</h1>
+        <p>Preferences are saved in this browser. Worker configuration controls automated paper orders.</p>
+        <form onSubmit={(event) => {
+          event.preventDefault();
+          try { localStorage.setItem(setupKey, JSON.stringify(setup)); setSavedWatchlists(setup); setMessage('Setup saved.'); }
+          catch { setMessage('This browser could not save the setup.'); }
+        }}>
+          {fields.map(([key, label, placeholder]) => <label key={key}>{label}
+            <input value={setup[key] || ''} placeholder={placeholder} maxLength={240}
+              onChange={(event) => { setSetup({ ...setup, [key]: event.target.value }); setMessage(''); }} />
+          </label>)}
+          <button type="submit">Save setup</button>
+          <p role="status">{message}</p>
+        </form>
+        <h2>Account access</h2>
+        <form onSubmit={(event) => {
+          event.preventDefault();
+          setApiAuthToken(accessKey);
+          setAccessRevision((revision) => revision + 1);
+          setAccessKey('');
+          setAccessMessage('Access preference updated.');
+        }}>
+          <label>APEX account key
+            <input type="password" autoComplete="off" value={accessKey}
+              onChange={(event) => setAccessKey(event.target.value)} />
+          </label>
+          <button type="submit">Save or clear key</button>
+          <p role="status">{accessMessage}</p>
+        </form>
+        <PaperAutomationControls accessRevision={accessRevision} />
+      </main>}
+    </div>
+  );
+}

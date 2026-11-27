@@ -330,7 +330,7 @@ class PaperTradingEngine:
 
         # 5. Ledger & Balance Update
         self.capital = round(self.capital - total_cash_needed, 2)
-        pos_id = f"POS_{canonical_order.symbol}_{int(time.time() * 1000)}"
+        pos_id = f"POS_{canonical_order.symbol}_{uuid.uuid4().hex}"
 
         pos = {
             "id": pos_id,

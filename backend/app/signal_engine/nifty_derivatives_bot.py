@@ -799,7 +799,7 @@ class NiftyDerivativesBot:
     # Order Execution & Sizing
     # -------------------------------------------------------------------------
 
-    def execute_bot_signal(self, signal: BotTradeSignal) -> Dict[str, Any]:
+    async def execute_bot_signal(self, signal: BotTradeSignal) -> Dict[str, Any]:
         """
         Translates signal legs into authoritative PaperOrderRequests and executes them.
         Enforces 1% risk per trade sizing and idempotency.
@@ -807,6 +807,12 @@ class NiftyDerivativesBot:
         if not signal.is_valid or not signal.legs:
             return {"status": "REJECTED", "reason": signal.rejection_reason or "Invalid signal"}
 
+        from backend.app.paper_trading.ledger import place_durable_orders
+        from backend.app.paper_trading.pause import paper_entries_paused
+
+        if paper_entries_paused("india"):
+            return {"status": "REJECTED", "reason": "Automated India paper entries are paused."}
+        await self.paper_engine.load_from_db(account_id=self.ACCOUNT_ID)
         # Check circuit breaker
         is_breached, daily_pnl, _ = self.check_daily_loss_circuit_breaker()
         if is_breached:
@@ -840,8 +846,7 @@ class NiftyDerivativesBot:
                     f"per-trade risk budget of ₹{max_trade_risk:,.2f}. Adjusting or proceeding with minimum lot."
                 )
 
-        executed_legs = []
-        all_success = True
+        orders = []
 
         for idx, leg in enumerate(signal.legs):
             leg_qty = leg.quantity * lot_multiplier
@@ -862,16 +867,14 @@ class NiftyDerivativesBot:
                 decision_reason=signal.rationale,
             )
 
-            try:
-                res = self.paper_engine.execute_order(order_req, account_id=self.ACCOUNT_ID)
-                if res.get("status") in ("FILLED", "PENDING") or res.get("is_idempotent_replay"):
-                    executed_legs.append(res)
-                else:
-                    all_success = False
-                    logger.warning(f"[NIFTY BOT EXECUTION] Leg {leg.symbol} execution failed: {res}")
-            except Exception as e:
-                all_success = False
-                logger.error(f"[NIFTY BOT EXECUTION] Exception on leg {leg.symbol}: {e}")
+            orders.append(order_req)
+
+        executed_legs = await place_durable_orders(orders, self.ACCOUNT_ID, self.initial_capital)
+        all_success = len(executed_legs) == len(orders) and all(
+            leg.get("status") == "FILLED" for leg in executed_legs
+        )
+        if all_success:
+            await self.paper_engine.load_from_db(account_id=self.ACCOUNT_ID)
 
         execution_record = {
             "signal_id": signal.signal_id,
@@ -990,7 +993,7 @@ class NiftyDerivativesBot:
         # Autonomous Execution (if enabled and signal is valid)
         execution_result = None
         if self.auto_trade_enabled and signal.is_valid:
-            execution_result = self.execute_bot_signal(signal)
+            execution_result = await self.execute_bot_signal(signal)
             self.state = BotState.ACTIVE
         else:
             self.state = BotState.ARMED if self.auto_trade_enabled else BotState.IDLE

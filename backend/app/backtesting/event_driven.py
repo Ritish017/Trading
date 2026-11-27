@@ -29,6 +29,16 @@ class StrategyHypothesis:
     def is_valid(self) -> Tuple[bool, Optional[str]]:
         if not self.strategy_id:
             return False, "HYPOTHESIS_INCOMPLETE: strategy_id is required"
+        values = (self.initial_capital, self.position_size_value, self.target_atr_multiple, self.stop_atr_multiple,
+                  self.slippage_pct, self.brokerage_per_trade, self.walk_forward_split)
+        if not all(math.isfinite(value) for value in values):
+            return False, "HYPOTHESIS_INVALID: numeric settings must be finite"
+        if not 0 < self.walk_forward_split < 1 or not 0 <= self.slippage_pct < 100 or self.brokerage_per_trade < 0:
+            return False, "HYPOTHESIS_INVALID: invalid split or trading costs"
+        if self.position_sizing_model not in ("PERCENT_CAPITAL", "FIXED_QUANTITY", "RISK_BASED"):
+            return False, "HYPOTHESIS_INVALID: unknown position sizing model"
+        if self.position_sizing_model != "FIXED_QUANTITY" and self.position_size_value > 1:
+            return False, "HYPOTHESIS_INVALID: capital and risk fractions must be at most 1"
         if self.initial_capital <= 0:
             return False, "HYPOTHESIS_INCOMPLETE: initial_capital must be > 0"
         if self.position_size_value <= 0:
@@ -153,6 +163,7 @@ class EventDrivenBacktester:
             slip_pct = hypothesis.slippage_pct
             brok = hypothesis.brokerage_per_trade
             pos_val = hypothesis.position_size_value
+            size_model = hypothesis.position_sizing_model
             tgt_atr = hypothesis.target_atr_multiple
             stp_atr = hypothesis.stop_atr_multiple
             strat_id = hypothesis.strategy_id
@@ -167,6 +178,7 @@ class EventDrivenBacktester:
             slip_pct = self.slippage_pct
             brok = self.brokerage_per_trade
             pos_val = 0.10
+            size_model = "PERCENT_CAPITAL"
             tgt_atr = target_atr_multiple
             stp_atr = stop_atr_multiple
             strat_id = "GENERIC_STRATEGY"
@@ -196,14 +208,12 @@ class EventDrivenBacktester:
         split_bar_idx = int(n_bars * wf_split)
 
         # Calculate ATR for dynamic stop/target
-        tr = np.maximum(
+        tr = pd.concat([
             df['high'] - df['low'],
-            np.maximum(
-                (df['high'] - df['close'].shift(1)).abs(),
-                (df['low'] - df['close'].shift(1)).abs()
-            )
-        )
-        df['atr'] = tr.rolling(min(14, len(df)), min_periods=1).mean().shift(1).bfill().fillna(df['close'] * 0.01)
+            (df['high'] - df['close'].shift(1)).abs(),
+            (df['low'] - df['close'].shift(1)).abs(),
+        ], axis=1).max(axis=1)
+        df['atr'] = tr.rolling(min(14, len(df)), min_periods=1).mean().shift(1)
 
         # Pending entry signal from candle T to execute at candle T+1
         pending_entry = False
@@ -216,22 +226,27 @@ class EventDrivenBacktester:
             cur_price = row['close']
             cur_open = row['open']
             cur_time = row.get('timestamp') or row.get('time') or i
-            atr = max(float(row['atr']), cur_price * 0.005)
+            atr = max(float(row['atr']), cur_open * 0.005)
 
             # 1. Execute Pending Entry from previous bar's signal (Next-Bar Execution Invariant)
-            if pending_entry and not in_position:
+            if (pending_entry and not in_position and i != split_bar_idx
+                    and np.isfinite(atr) and np.isfinite(cur_open) and cur_open > 0):
                 # Enter at next bar's open price + slippage
-                fill_price = cur_open if cur_open > 0 else cur_price
+                fill_price = cur_open
                 if direction == "BEARISH":
                     exec_price = fill_price * (1.0 - slip_pct / 100.0)
                 else:
                     exec_price = fill_price * (1.0 + slip_pct / 100.0)
 
-                pos_capital = capital * pos_val
-                qty = max(int(pos_capital / max(exec_price, 1.0)), 1)
+                if size_model == "FIXED_QUANTITY":
+                    qty = int(pos_val)
+                elif size_model == "RISK_BASED":
+                    qty = min(int(capital * pos_val / (atr * stp_atr)), int(max(0, capital - brok) / exec_price))
+                else:
+                    qty = int(capital * pos_val / exec_price)
                 cost_of_entry = qty * exec_price + brok
 
-                if capital >= cost_of_entry:
+                if qty > 0 and capital >= cost_of_entry:
                     capital -= cost_of_entry
                     entry_price = exec_price
                     entry_time = cur_time
@@ -242,7 +257,7 @@ class EventDrivenBacktester:
                     entry_confluence = pending_signal_confluence
                     entry_evidence = pending_signal_evidence
 
-                pending_entry = False
+            pending_entry = False
 
             # 2. Manage Active Position
             if in_position:
@@ -262,13 +277,16 @@ class EventDrivenBacktester:
 
                 is_exit_signal = bool(row[exit_signal_col]) if exit_signal_col in row else False
                 hit_max_hold = bars_in_trade >= max_hold
-                is_last_bar = (i == n_bars - 1)
+                is_last_bar = i in (n_bars - 1, split_bar_idx - 1)
 
                 if hit_target or hit_stop or is_exit_signal or hit_max_hold or is_last_bar:
                     # Conservative deterministic execution: if both target and stop touched on same bar, assume stop hit first
-                    if hit_target and hit_stop:
-                        exit_p = stop_p
+                    if (is_bullish and cur_open <= stop_p) or (not is_bullish and cur_open >= stop_p):
+                        exit_p = cur_open
                         exit_reason = "STOP_LOSS"
+                    elif (is_bullish and cur_open >= target_p) or (not is_bullish and cur_open <= target_p):
+                        exit_p = target_p
+                        exit_reason = "TARGET"
                     elif hit_stop:
                         exit_p = stop_p
                         exit_reason = "STOP_LOSS"
@@ -293,7 +311,7 @@ class EventDrivenBacktester:
                         exec_exit_price = exit_p * (1.0 + slip_pct / 100.0)
                         gross_pnl = qty * (entry_price - exec_exit_price)
 
-                    slippage_cost = qty * abs(exit_p - exec_exit_price) + qty * abs(entry_price * (slip_pct / 100.0))
+                    slippage_cost = qty * abs(exit_p - exec_exit_price) + qty * abs(fill_price - entry_price)
                     brokerage_cost = brok * 2.0 # Round-trip brokerage
                     total_costs = slippage_cost + brokerage_cost
                     net_pnl = gross_pnl - brokerage_cost # Slippage already incorporated into execution price
@@ -455,6 +473,8 @@ class EventDrivenBacktester:
         # Overfitting Classification
         if total_trades < 4:
             overfitting_status = "INSUFFICIENT_TRADES"
+        elif not is_trades or not oos_trades:
+            overfitting_status = "INSUFFICIENT_SPLIT_EVIDENCE"
         elif is_return_pct > 0 and oos_return_pct < -5.0:
             overfitting_status = "OVERFIT"
         elif is_return_pct > 0 and oos_return_pct < 0.0:
@@ -467,12 +487,12 @@ class EventDrivenBacktester:
         # -----------------------------------------------------------------------
         # Cost Sensitivity Scenarios
         # -----------------------------------------------------------------------
-        zero_friction_pnl = sum(t.gross_pnl for t in trades)
+        zero_friction_pnl = sum(t.gross_pnl + t.slippage_cost for t in trades)
         zero_friction_return = round((zero_friction_pnl / cap) * 100.0, 2)
 
         # High friction: double slippage and double brokerage
         high_friction_costs = sum((t.slippage_cost * 2.0) + (t.brokerage_cost * 2.0) for t in trades)
-        high_friction_pnl = sum(t.gross_pnl for t in trades) - high_friction_costs
+        high_friction_pnl = zero_friction_pnl - high_friction_costs
         high_friction_return = round((high_friction_pnl / cap) * 100.0, 2)
 
         return {

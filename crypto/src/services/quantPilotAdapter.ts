@@ -74,7 +74,6 @@ export class QuantPilotAdapter {
 
   public readonly endpoint = 'https://mcp.quantpilot.com/mcp';
   private authToken: string | null = null;
-  public readonly inboundBotKey: string = 'ibk_ylvk6pdsynfihu54cbuffnfmmpnlfwn7nbkysxlw44f2waf7clda';
 
   constructor(authToken?: string) {
     if (authToken) {
@@ -96,7 +95,7 @@ export class QuantPilotAdapter {
 
   /**
    * Generates a 3Commas / QuantPilot Inbound Signal payload for automated
-   * trade triggering using the user's provisioned Inbound Bot Key (ibk_...).
+   * trade triggering for use by a server-side integration.
    */
   public generateInboundSignal(params: {
     action: 'BUY' | 'SELL' | 'CLOSE';
@@ -106,7 +105,6 @@ export class QuantPilotAdapter {
     takeProfitPercent?: number;
   }): Record<string, unknown> {
     return {
-      bot_key: this.inboundBotKey,
       action: params.action.toLowerCase(),
       pair: params.symbol.replace('/', '_'),
       price: params.price,

@@ -210,6 +210,7 @@ class PaperRepository:
         account_id: str = "primary_personal_account",
         idempotency_key: Optional[str] = None,
         order_result: Optional[Dict[str, Any]] = None,
+        commit: bool = True,
     ) -> None:
         """
         Executes order, fill, position, and capital update within a single atomic ACID transaction.
@@ -379,7 +380,10 @@ class PaperRepository:
                     self.session.add(idem_rec)
 
             # Commit all operations atomically
-            await self.session.commit()
+            if commit:
+                await self.session.commit()
+            else:
+                await self.session.flush()
         except Exception:
             await self.session.rollback()
             raise
@@ -390,14 +394,23 @@ class PaperRepository:
         closed_trade_dict: Dict[str, Any],
         capital: float,
         account_id: str = "primary_personal_account",
+        remaining_position: Optional[Dict[str, Any]] = None,
     ) -> None:
         """
         Closes position, logs closed trade with full forensic evidence, and updates capital inside a single atomic transaction.
         """
         try:
             # 1. Remove open position
-            del_stmt = delete(PaperPositionModel).where(PaperPositionModel.position_id == pos_id)
-            await self.session.execute(del_stmt)
+            position_filter = (
+                PaperPositionModel.position_id == pos_id,
+                PaperPositionModel.account_id == account_id,
+            )
+            if remaining_position:
+                position = (await self.session.scalars(select(PaperPositionModel).where(*position_filter))).one()
+                position.quantity = remaining_position["quantity"]
+                position.margin_locked = remaining_position["marginLocked"]
+            else:
+                await self.session.execute(delete(PaperPositionModel).where(*position_filter))
 
             # 2. Record closed trade with enriched forensic evidence
             frictions = closed_trade_dict.get("exit_frictions", {})
@@ -445,6 +458,16 @@ class PaperRepository:
             await self.session.rollback()
             raise
 
+    async def find_idempotent_result(self, account_id: str, storage_key: str, legacy_key: str):
+        for key in (storage_key, legacy_key):
+            record = await self.session.scalar(select(PaperIdempotencyModel).where(
+                PaperIdempotencyModel.account_id == account_id,
+                PaperIdempotencyModel.idempotency_key == key,
+            ))
+            if record is not None:
+                return record.response_json
+        return None
+
     async def load_idempotency_cache(self, account_id: str = "primary_personal_account") -> Dict[str, Dict[str, Any]]:
         """Loads all persisted idempotency keys and cached response payloads for an account."""
         stmt = select(PaperIdempotencyModel).where(PaperIdempotencyModel.account_id == account_id)
@@ -466,6 +489,7 @@ class PaperRepository:
         for p in db_positions:
             positions[p.position_id] = {
                 "id": p.position_id,
+                "account_id": p.account_id,
                 "symbol": p.symbol,
                 "companyName": p.symbol.split(".")[0],
                 "productType": p.product_type,

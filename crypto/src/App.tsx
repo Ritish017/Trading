@@ -36,14 +36,6 @@ const WATCHLIST_SYMBOLS = [
   { symbol: 'MATIC/USDT', name: 'Polygon', chain: 'polygon' },
 ];
 
-const DEFAULT_WATCHLIST_PRICES: Record<string, { price: number; change24h: number }> = {
-  'BTC/USDT': { price: 74054.0, change24h: 3.15 },
-  'ETH/USDT': { price: 2583.78, change24h: -1.12 },
-  'SOL/USDT': { price: 214.66, change24h: 0.45 },
-  'BNB/USDT': { price: 602.40, change24h: -0.78 },
-  'ARB/USDT': { price: 0.724, change24h: 2.10 },
-  'MATIC/USDT': { price: 0.428, change24h: -1.14 },
-};
 
 const TIMEFRAMES: ('1m' | '5m' | '15m' | '1h' | '4h' | '1d')[] = [
   '1m',
@@ -55,6 +47,10 @@ const TIMEFRAMES: ('1m' | '5m' | '15m' | '1h' | '4h' | '1d')[] = [
 ];
 
 export default function App(): React.ReactElement {
+  const preferredSymbols = new Set((new URLSearchParams(window.location.search).get('watchlist') || '')
+    .split(',').map((symbol) => symbol.trim().toUpperCase()).filter(Boolean));
+  const pinnedWatchlist = [...WATCHLIST_SYMBOLS].sort((left, right) =>
+    Number(preferredSymbols.has(right.symbol)) - Number(preferredSymbols.has(left.symbol)));
   const {
     activeSymbol,
     activeTimeframe,
@@ -85,6 +81,9 @@ export default function App(): React.ReactElement {
     triggerCouncilDebate,
   } = useDashboardStore();
 
+  const [chartSource, setChartSource] = React.useState("Loading history");
+  const [tailSource, setTailSource] = React.useState("Awaiting updates");
+
   // 1. Initial Data Fetch & Subscriptions
   useEffect(() => {
     let isMounted = true;
@@ -92,12 +91,16 @@ export default function App(): React.ReactElement {
     // Set connection state
     setConnectionState(marketDataService.getConnectionState());
 
+    setCandles([]);
+    setChartSource("Loading history");
+    setTailSource("Awaiting updates");
     // Fetch initial historical candles (extended to 250 for full-viewport density)
     marketDataService
-      .fetchHistoricalCandles(activeSymbol, activeTimeframe, 250)
+      .fetchHistoricalSeries(activeSymbol, activeTimeframe, 250)
       .then((data) => {
-        if (isMounted && data.length > 0) {
-          setCandles(data);
+        if (isMounted) {
+          setChartSource(data.source);
+          setCandles(data.candles);
         }
       });
 
@@ -130,8 +133,9 @@ export default function App(): React.ReactElement {
     const unsubCandle = marketDataService.subscribeCandles(
       activeSymbol,
       activeTimeframe,
-      (candle) => {
+      (candle, source) => {
         if (isMounted) {
+          setTailSource(source);
           updateCandle(candle);
         }
       }
@@ -259,12 +263,12 @@ export default function App(): React.ReactElement {
               </div>
 
               <div className="space-y-1 text-xs font-mono flex-1 overflow-y-auto min-h-0 pr-0.5">
-                {WATCHLIST_SYMBOLS.map((coin) => {
+                {pinnedWatchlist.map((coin) => {
                   const tick = tickers[coin.symbol];
-                  const fallback = DEFAULT_WATCHLIST_PRICES[coin.symbol] || { price: 100, change24h: 0 };
-                  const price = tick ? tick.price : fallback.price;
-                  const chg = tick ? tick.change24h : fallback.change24h;
-                  const isBull = chg >= 0;
+                  const price = tick?.price;
+                  const chg = tick?.change24h;
+                  const source = !tick ? "Unavailable" : Date.now() - tick.timestamp > 120000 ? "Stale" : tick.source ?? "Unknown source";
+                  const isBull = (chg ?? 0) >= 0;
                   const isSelected = activeSymbol === coin.symbol;
 
                   return (
@@ -279,15 +283,17 @@ export default function App(): React.ReactElement {
                     >
                       <div>
                         <div className="font-semibold text-text-primary text-[11px]">{coin.symbol}</div>
-                        <div className="text-[9px] text-text-muted">{coin.name}</div>
+                        <div className="text-[9px] text-text-muted">{coin.name} · {source}</div>
                       </div>
                       <div className="text-right">
                         <div className="tabular-nums text-text-primary text-[11px]">
-                          ${price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          {price == null ? '—' : price.toLocaleString(undefined, {
+                            style: 'currency', currency: 'USD', maximumFractionDigits: 2,
+                          })}
                         </div>
                         <div className={`text-[10px] flex items-center justify-end ${isBull ? 'text-bull-green' : 'text-bear-red'}`}>
                           {isBull ? <ArrowUpRight className="w-2.5 h-2.5 inline" /> : <ArrowDownRight className="w-2.5 h-2.5 inline" />}
-                          {chg.toFixed(2)}%
+                          {chg == null ? "—" : chg.toFixed(2) + "%"}
                         </div>
                       </div>
                     </div>
@@ -407,6 +413,7 @@ export default function App(): React.ReactElement {
 
               {/* TradingView Lightweight Charts Canvas */}
               <div className="flex-1 min-h-0 bg-bg-void/70 rounded border border-border-card/80 overflow-hidden relative">
+                <p className="text-xs text-slate-400">History: {chartSource} · Last update: {tailSource}</p>
                 <CandlestickChart
                   candles={candles}
                   symbol={activeSymbol}

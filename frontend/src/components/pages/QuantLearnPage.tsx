@@ -1,3 +1,4 @@
+import { getAuthHeaders } from '../../utils/auth';
 import React, { useState } from 'react';
 import { BookOpen, Bot, Sparkles, CheckCircle2, ChevronRight, Send, User } from 'lucide-react';
 
@@ -57,7 +58,7 @@ export const QuantLearnPage: React.FC = () => {
     try {
       const res = await fetch('/api/ai/strategy-hypothesis', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders(),
         body: JSON.stringify({ query: userText }),
       });
       if (res.ok) {

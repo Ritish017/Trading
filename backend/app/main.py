@@ -1,3 +1,7 @@
+from typing import Literal
+from backend.app.paper_trading.pause import paper_entries_paused
+import math
+from fastapi.responses import JSONResponse
 import asyncio
 from contextlib import asynccontextmanager
 import logging
@@ -14,6 +18,7 @@ import pandas as pd
 from backend.app.config import settings
 from backend.app.database.connection import init_db, check_db_health
 from backend.app.broker_providers.base import NormalizedTick
+from backend.app.market_data.canonical_store import canonical_store
 from backend.app.market_data.service import MarketDataService
 from backend.app.market_data.candle_aggregator import MarketCandleAggregator
 from backend.app.quant_engine.indicators import (
@@ -24,6 +29,7 @@ from backend.app.quant_engine.options import calculate_pcr, calculate_max_pain, 
 from backend.app.strategy_engine.dsl import StrategyHypothesis
 from backend.app.backtesting.event_driven import EventDrivenBacktester
 from backend.app.paper_trading.engine import PaperTradingEngine, PaperOrderRequest
+from backend.app.paper_trading.ledger import close_durable_position, paper_account, place_durable_order, persist_tick_exits
 from backend.app.journal.analytics import compute_journal_statistics
 from backend.app.personalization.trader_profile import trader_profile_mgr
 from backend.app.ai_engine.chief_analyst import ChiefMarketAnalyst
@@ -77,7 +83,7 @@ from backend.app.signal_engine.nifty_derivatives_bot import NiftyDerivativesBot
 news_sentiment_engine = NewsSentimentEngine(api_key=settings.gemini_api_key)
 nifty_derivatives_bot = NiftyDerivativesBot(
     market_data_service=market_data_service,
-    paper_engine=paper_engine,
+    paper_engine=PaperTradingEngine(initial_capital=settings.default_paper_capital),
     news_engine=news_sentiment_engine,
     daily_loss_limit_pct=2.0,
     risk_per_trade_pct=1.0,
@@ -90,19 +96,10 @@ active_ws_connections: Set[WebSocket] = set()
 async def on_normalized_tick_received(tick: NormalizedTick):
     """Callback triggered whenever a normalized tick is received from MarketDataService."""
     updated_candles = candle_aggregator.process_tick(tick)
-    # Authoritative tick processing and automated exit evaluation (Feature 18 & 19)
-    exit_events = paper_engine.process_market_tick(
-        symbol=tick.symbol,
-        ltp=tick.ltp,
-        high=getattr(tick, "high", None),
-        low=getattr(tick, "low", None),
-        open_price=getattr(tick, "open", None),
-    )
-    for ev in exit_events:
-        try:
-            await paper_engine.sync_close_to_db(ev.pos_id, ev.trade, ev.account_id)
-        except Exception as e:
-            logger.warning(f"[DB PAPER] Failed to persist automated exit: {e}")
+    try:
+        await persist_tick_exits(tick, settings.default_paper_capital)
+    except Exception:
+        logger.exception("Failed to persist paper exit")
 
     payload = {
         "type": "TICK",
@@ -125,25 +122,27 @@ _initialized = False
 async def ensure_initialized():
     global _initialized
     if not _initialized:
+        database_ready = False
         try:
             await init_db()
             await paper_engine.load_from_db()
             from backend.app.signal_engine.signal_store import signal_store as apex_signal_store
             await apex_signal_store.load_from_database()
+            database_ready = True
         except Exception as e:
             logger.warning(f"init_db non-fatal error: {e}")
         try:
             await market_data_service.initialize()
         except Exception as e:
             logger.warning(f"market_data_service.initialize non-fatal error: {e}")
-        _initialized = True
+        _initialized = database_ready
 
 async def _nifty_bot_autonomous_loop():
     logger.info("[NIFTY BOT] Autonomous background scanner loop initiated.")
     while True:
         try:
             await asyncio.sleep(60)
-            if nifty_derivatives_bot.auto_trade_enabled:
+            if nifty_derivatives_bot.auto_trade_enabled and not paper_entries_paused("india"):
                 await nifty_derivatives_bot.scan_and_evaluate(force_scan=False)
         except asyncio.CancelledError:
             logger.info("[NIFTY BOT] Autonomous background scanner cancelled.")
@@ -331,6 +330,16 @@ async def health_check():
         "environment": settings.environment,
         "real_trading_enabled": False
     }
+
+@app.get("/health/ready")
+async def readiness_check():
+    database = await check_db_health()
+    feed = market_data_service.get_health_status()
+    ready = _initialized and database.get("status") == "ONLINE"
+    return JSONResponse(
+        status_code=200 if ready else 503,
+        content={"status": "READY" if ready else "NOT_READY", "database": database["status"], "data_feed": feed},
+    )
 
 @app.get("/health/data-feed")
 async def data_feed_health():
@@ -1051,7 +1060,7 @@ async def get_intelligence_feed(symbols: str = Query(default="RELIANCE.NS,TCS.NS
 
 @app.get("/api/intelligence/symbol/{symbol}")
 @app.post("/api/intelligence/analyze/{symbol}")
-async def get_symbol_intelligence(symbol: str):
+async def get_symbol_intelligence(symbol: str, auth: AccountContext = Depends(verify_api_key)):
     """Returns full multi-domain evidence commentary for a given symbol with safe fallbacks."""
     try:
         quote = await market_data_service.get_quote(symbol)
@@ -1129,8 +1138,8 @@ async def get_symbol_intelligence(symbol: str):
 
 @app.post("/api/indian-market-intelligence")
 @app.post("/api/ai/market-analysis")
-async def run_ai_market_analysis(req: AIAnalysisRequest):
-    return await get_symbol_intelligence(req.symbol)
+async def run_ai_market_analysis(req: AIAnalysisRequest, auth: AccountContext = Depends(verify_api_key)):
+    return await get_symbol_intelligence(req.symbol, auth)
 
 @app.post("/api/ai/trading-coach")
 async def run_trading_coach(trades: List[Dict[str, Any]], auth: AccountContext = Depends(verify_api_key)):
@@ -1138,7 +1147,7 @@ async def run_trading_coach(trades: List[Dict[str, Any]], auth: AccountContext =
     return result
 
 @app.post("/api/ai/strategy-hypothesis")
-async def generate_strategy_hypothesis(payload: Dict[str, str]):
+async def generate_strategy_hypothesis(payload: Dict[str, str], auth: AccountContext = Depends(verify_api_key)):
     query = payload.get("query", "VWAP breakout")
     result = await strategy_agent.generate_hypothesis(query)
     return result
@@ -1161,7 +1170,9 @@ async def get_latest_market_forecasts():
 
 
 @app.get("/api/market-intelligence/forecast/{instrument_id}")
-async def get_instrument_forecast(instrument_id: str, auto_generate: bool = True):
+async def get_instrument_forecast(
+    instrument_id: str, auto_generate: bool = False, auth: AccountContext = Depends(verify_api_key_optional),
+):
     """Returns the latest verified forecast and instantaneous live exchange quote for an instrument."""
     from backend.app.ai_engine.forecast_store import forecast_store
     from backend.app.market_data.universal_feed import universal_feed_service
@@ -1170,6 +1181,8 @@ async def get_instrument_forecast(instrument_id: str, auto_generate: bool = True
     latest = forecast_store.get_latest_forecast(instrument_id, allow_quarantined=False)
     is_stale = forecast_store.is_forecast_stale(latest) if latest else True
 
+    if auto_generate and (auth is None or not auth.is_authenticated):
+        raise HTTPException(status_code=401, detail="Authentication required for forecast generation.")
     if (not latest or is_stale) and auto_generate:
         try:
             from backend.app.ai_engine.apex_chief_reasoner import apex_chief_reasoner
@@ -1235,14 +1248,14 @@ async def get_commodity_quotes():
             }
         except Exception as e:
             results[code] = {
-                "error": str(e),
+                "error": "Quote unavailable",
                 "is_available": False,
             }
     return results
 
 
 @app.post("/api/market-intelligence/forecast/generate/{instrument_id}")
-async def generate_instrument_forecast(instrument_id: str, trigger_reason: str = Query(default="USER_ON_DEMAND")):
+async def generate_instrument_forecast(instrument_id: str, trigger_reason: str = Query(default="USER_ON_DEMAND"), auth: AccountContext = Depends(verify_api_key)):
     """
     Triggers the APEX Chief Reasoner 10-step dialectical forecasting protocol
     for a specific commodity, equity, or macro asset.
@@ -1266,7 +1279,7 @@ async def get_research_news(query: Optional[str] = None, instrument_id: Optional
 
 
 @app.post("/api/market-intelligence/news/refresh")
-async def refresh_research_news():
+async def refresh_research_news(auth: AccountContext = Depends(verify_api_key)):
     """Polls external RSS/official sources and processes any event-driven triggers."""
     from backend.app.ai_engine.research_system import global_research_engine
     from backend.app.event_engine.event_router import event_trigger_router
@@ -1448,14 +1461,93 @@ async def get_validation_gate_status():
     return validation_gate_keeper.get_gate_status()
 
 # --- Paper Trading API ---
+async def submit_paper_order(order: PaperOrderRequest, account_id: str):
+    try:
+        return await place_durable_order(order, account_id, settings.default_paper_capital)
+    except Exception as exc:
+        logger.exception("Paper order persistence failed")
+        raise HTTPException(status_code=503, detail="Paper ledger unavailable. Retry with the same idempotency key.") from exc
+
+
+class PaperAutomationRequest(BaseModel):
+    market: Literal["all", "india", "crypto"]
+    paused: bool
+
+
+@app.get("/api/paper/automation")
+def paper_automation_status(auth: AccountContext = Depends(verify_api_key)):
+    from pathlib import Path
+
+    authorize_account_access(auth, "primary_personal_account")
+    directory = os.getenv("APEX_PAPER_CONTROL_DIR")
+    if not directory or not Path(directory).is_dir():
+        return {"configured": False}
+    return {"configured": True, **{
+        market: (Path(directory) / f"pause-{market}").exists()
+        for market in ("all", "india", "crypto")
+    }}
+
+
+@app.post("/api/paper/automation")
+def set_paper_automation(req: PaperAutomationRequest, auth: AccountContext = Depends(verify_api_key)):
+    from pathlib import Path
+
+    authorize_account_access(auth, "primary_personal_account")
+    directory = os.getenv("APEX_PAPER_CONTROL_DIR")
+    if not directory or not Path(directory).is_dir():
+        raise HTTPException(status_code=503, detail="Paper worker controls unavailable on this API instance.")
+    flag = Path(directory) / f"pause-{req.market}"
+    try:
+        if req.paused:
+            flag.touch(exist_ok=True)
+        else:
+            flag.unlink(missing_ok=True)
+    except OSError as exc:
+        raise HTTPException(status_code=503, detail="Paper worker control could not be saved.") from exc
+    return paper_automation_status(auth)
+
+
+@app.get("/api/crypto-paper/status")
+def crypto_paper_status(auth: AccountContext = Depends(verify_api_key)):
+    import json
+    import sqlite3
+    from contextlib import closing
+    from pathlib import Path
+
+    authorize_account_access(auth, "primary_personal_account")
+    directory = os.getenv("APEX_CRYPTO_STATE_DIR")
+    if not directory:
+        return {"status": "UNCONFIGURED", "decisions": []}
+    state = Path(directory).resolve()
+    try:
+        heartbeat = json.loads((state / "heartbeat.json").read_text(encoding="utf-8"))
+        with closing(sqlite3.connect((state / "paper.sqlite3").as_uri() + "?mode=ro", uri=True)) as connection:
+            connection.row_factory = sqlite3.Row
+            positions = [dict(row) for row in connection.execute(
+                "SELECT symbol, SUM(CASE side WHEN 'BUY' THEN quantity ELSE -quantity END) AS units,"
+                " SUM(cash_delta) AS cash_change FROM decisions WHERE quantity > 0 GROUP BY symbol"
+            )]
+            rows = [dict(row) for row in connection.execute(
+                "SELECT symbol, bar_at, side, quantity, price, reason FROM decisions ORDER BY bar_at DESC LIMIT 12"
+            )]
+        health = "STALE" if time.time() - heartbeat["updated_at"] > 180 else (
+            "DEGRADED" if "DEGRADED" in heartbeat["symbols"].values() else "RUNNING"
+        )
+        return {"status": health, "decisions": rows, "positions": positions}
+    except (OSError, ValueError, KeyError, sqlite3.Error):
+        return {"status": "UNAVAILABLE", "decisions": []}
+
+
 @app.post("/api/paper/order")
 async def place_paper_order(order: PaperOrderRequest, auth: AccountContext = Depends(verify_api_key)):
     authorize_account_access(auth, order.account_id)
     target_account = order.account_id or auth.account_id
-    res = paper_engine.execute_order(order, account_id=target_account)
-    if res.get("status") == "FILLED":
-        await paper_engine.sync_order_to_db(order.model_dump(), res["position"], target_account, order_result=res)
-    trader_profile_mgr.record_trade(order.model_dump())
+    res = await submit_paper_order(order, target_account)
+    if res.get("status") == "FILLED" and not res.get("is_idempotent_replay"):
+        try:
+            trader_profile_mgr.record_trade(order.model_dump())
+        except Exception:
+            logger.exception("Paper fill committed but profile update failed")
     return res
 
 @app.post("/api/paper/validate-order")
@@ -1463,7 +1555,8 @@ async def validate_paper_order(order: PaperOrderRequest, auth: AccountContext = 
     """Pre-flight validation endpoint for order geometry, risk gates, and signals."""
     authorize_account_access(auth, order.account_id)
     target_account = order.account_id or auth.account_id
-    valid, reason = paper_engine.validate_order_pre_submission(order, account_id=target_account)
+    async with paper_account(target_account, settings.default_paper_capital) as (_, _, engine):
+        valid, reason = engine.validate_order_pre_submission(order, account_id=target_account)
     return {"valid": valid, "reason": reason}
 
 @app.get("/api/paper/positions")
@@ -1478,39 +1571,35 @@ async def get_paper_positions(
     """
     target_account = account_id or auth.account_id
     authorize_account_access(auth, target_account)
-    summary = paper_engine.get_portfolio_summary(account_id=target_account)
-    return summary
+    async with paper_account(target_account, settings.default_paper_capital) as (_, _, engine):
+        for position in engine.positions.values():
+            quote = canonical_store.get_canonical_quote(position["symbol"])
+            if quote and quote.is_live:
+                engine.update_market_price(position["symbol"], quote.ltp)
+        return engine.get_portfolio_summary(account_id=target_account)
 
 @app.post("/api/paper/close/{pos_id}")
 async def close_paper_position(pos_id: str, payload: Dict[str, Any], auth: AccountContext = Depends(verify_api_key)):
     target_account = payload.get("account_id") or auth.account_id
     authorize_account_access(auth, target_account)
-    # IDOR Defense: verify position exists and belongs to the caller account
-    pos = paper_engine.positions.get(pos_id)
-    if not pos:
-        raise HTTPException(status_code=404, detail=f"Position '{pos_id}' not found.")
-    pos_owner = pos.get("account_id", "primary_personal_account")
-    if pos_owner != target_account:
-        raise HTTPException(status_code=403, detail=f"IDOR violation: Account '{auth.account_id}' does not own position '{pos_id}'.")
-    close_price = payload.get("close_price")
-    close_qty = payload.get("close_quantity")
-    res = paper_engine.close_position(pos_id, close_price=close_price, account_id=target_account, close_quantity=close_qty)
-    if res.get("status") in ["CLOSED", "PARTIALLY_CLOSED"] and paper_engine.closed_trades:
-        await paper_engine.sync_close_to_db(pos_id, paper_engine.closed_trades[-1], target_account)
-    return res
+    async with paper_account(target_account, settings.default_paper_capital) as (_, _, engine):
+        if pos_id not in engine.positions:
+            raise HTTPException(status_code=404, detail="Position not found.")
+    return await close_durable_position(
+        pos_id, payload.get("close_price"), target_account, settings.default_paper_capital, payload.get("close_quantity"),
+    )
 
 @app.post("/api/paper/reset")
 async def reset_paper_portfolio(payload: Optional[Dict[str, Any]] = None, auth: AccountContext = Depends(verify_api_key)):
-    target_account = payload.get("account_id") if payload else None
+    target_account = (payload or {}).get("account_id") or auth.account_id
     authorize_account_access(auth, target_account)
-    init_cap = (payload.get("initialCapital") if payload else None) or settings.default_paper_capital
-    logger.warning(
-        "[AUDIT] PAPER PORTFOLIO RESET TRIGGERED | Account: %s | Requested Capital: ₹%.2f | Prior Capital: ₹%.2f | Open Positions: %d",
-        target_account or auth.account_id, init_cap, paper_engine.capital, len(paper_engine.positions)
-    )
-    paper_engine.reset_portfolio(init_cap)
-    await paper_engine.sync_reset_to_db(target_account or auth.account_id)
-    return paper_engine.get_portfolio_summary()
+    init_cap = (payload or {}).get("initialCapital", settings.default_paper_capital)
+    if isinstance(init_cap, bool) or not isinstance(init_cap, (int, float)) or not math.isfinite(init_cap) or init_cap <= 0:
+        raise HTTPException(status_code=422, detail="Initial capital must be finite and strictly positive.")
+    async with paper_account(target_account, settings.default_paper_capital, write=True) as (_, repo, engine):
+        await repo.reset_portfolio_state(target_account, init_cap)
+        engine.reset_portfolio(init_cap)
+        return engine.get_portfolio_summary(account_id=target_account)
 
 class PaperCapitalRequest(BaseModel):
     capital: float
@@ -1520,18 +1609,11 @@ class PaperCapitalRequest(BaseModel):
 async def update_paper_capital(req: PaperCapitalRequest, auth: AccountContext = Depends(verify_api_key)):
     authorize_account_access(auth, req.account_id)
     target_account = req.account_id or auth.account_id
-    if req.capital <= 0:
-        raise HTTPException(status_code=400, detail="Capital must be strictly positive.")
-    paper_engine.capital = req.capital
-    try:
-        from backend.app.database.connection import AsyncSessionLocal
-        from backend.app.database.repositories.paper_repository import PaperRepository
-        async with AsyncSessionLocal() as s:
-            repo = PaperRepository(s)
-            await repo.update_account_capital(target_account, req.capital)
-    except Exception as e:
-        logger.warning(f"[DB PAPER] Failed to persist capital update: {e}")
-    return {"success": True, "capital": paper_engine.capital, "available_capital": paper_engine.available_capital}
+    if not math.isfinite(req.capital) or req.capital <= 0:
+        raise HTTPException(status_code=400, detail="Capital must be finite and strictly positive.")
+    async with paper_account(target_account, settings.default_paper_capital, write=True) as (_, repo, _):
+        await repo.update_account_capital(target_account, req.capital)
+    return {"success": True, "capital": req.capital, "available_capital": round(req.capital, 2)}
 
 # --- Journal Analytics API ---
 @app.post("/api/journal/analytics")
@@ -3083,9 +3165,8 @@ async def paper_trade_from_signal(
     )
 
     # 8. Execution through Authoritative Paper Engine
-    res = paper_engine.execute_order(order_req, account_id=target_account)
+    res = await submit_paper_order(order_req, target_account)
     if res.get("status") == "FILLED":
-        await paper_engine.sync_order_to_db(order_req.model_dump(), res["position"], target_account)
         signal.state = "TRIGGERED"
 
     return {
@@ -3447,8 +3528,9 @@ async def set_ai_key(req: GeminiKeyRequest):
 
 
 @app.get("/api/instabox/status")
-async def get_instabox_status():
+async def get_instabox_status(auth: AccountContext = Depends(verify_api_key)):
     """Checks InstaBox cloud connectivity and lists machines."""
+    authorize_account_access(auth, "primary_personal_account")
     from backend.app.cloud.instabox_deployer import InstaBoxDeployer
     deployer = InstaBoxDeployer()
     auth = await deployer.verify_auth()
@@ -3461,8 +3543,9 @@ async def get_instabox_status():
 
 
 @app.post("/api/instabox/deploy")
-async def deploy_to_instabox(req: InstaBoxDeployRequest):
+async def deploy_to_instabox(req: InstaBoxDeployRequest, auth: AccountContext = Depends(verify_api_key)):
     """Deploys APEX Quant Lab to InstaBox microVM for 24/7 cloud execution."""
+    authorize_account_access(auth, "primary_personal_account")
     from backend.app.cloud.instabox_deployer import InstaBoxDeployer
     deployer = InstaBoxDeployer(api_key=req.api_key)
     res = await deployer.deploy_apex_system(

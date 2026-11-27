@@ -14,8 +14,7 @@ const LEGACY_STORAGE_KEY = 'apexnse_api_key';
  * Priority:
  * 1. Browser localStorage: 'apex_api_key', 'apex_auth_token', or 'apexnse_api_key'
  * 2. Window runtime global: window.__APEX_API_KEY__
- * 3. Vite environment variables: VITE_APEX_API_KEY, VITE_API_KEY, or VITE_API_AUTH_TOKEN
- * 4. Empty string if unconfigured
+ * 3. Empty string if unconfigured
  */
 export function getApiAuthToken(): string {
   if (typeof window !== 'undefined') {
@@ -34,18 +33,6 @@ export function getApiAuthToken(): string {
     } catch {
       // LocalStorage access restricted in some private modes
     }
-  }
-
-  try {
-    const envToken =
-      (import.meta as any).env?.VITE_APEX_API_KEY ||
-      (import.meta as any).env?.VITE_API_KEY ||
-      (import.meta as any).env?.VITE_API_AUTH_TOKEN;
-    if (typeof envToken === 'string' && envToken.trim()) {
-      return envToken.trim();
-    }
-  } catch {
-    // env not available
   }
 
   return '';

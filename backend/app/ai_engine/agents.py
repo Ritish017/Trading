@@ -391,8 +391,7 @@ class StrategyCopilotAgent:
         if robustness_summary:
             evidence_block += f"\nROBUSTNESS & DISCOVERY EVIDENCE:\n{robustness_summary}\n"
 
-        if not self.client:
-            # Deterministic fallback
+        def deterministic_answer():
             if is_skeptic_mode:
                 return self._build_deterministic_skeptic_critique(symbol, backtest_result, scorecard, robustness_summary)
 
@@ -445,13 +444,16 @@ class StrategyCopilotAgent:
             strat_name = (evaluation or {}).get('strategy_name', 'Unknown')
             reply = (
                 f"**{strat_name}** on **{symbol}** is currently **{state}** ({n_pass}/{n_total} conditions met). "
-                f"Data freshness: {freshness}. All rule states are deterministically verified from live indicator data."
+                f"Data freshness: {freshness}. Rule states are derived from the available indicator data."
             )
             evidence_cited = [
                 r.get("label", "") for r in (evaluation or {}).get("rule_evaluations", [])
                 if r.get("outcome") in ("PASS", "FAIL")
             ]
             return {"reply": reply, "evidence_cited": evidence_cited}
+
+        if not self.client:
+            return deterministic_answer()
 
         history_str = ""
         if chat_history:
@@ -494,12 +496,12 @@ Answer concisely, citing exact evidence and numbers:"""
                 model="gemini-2.5-flash",
                 contents=system_prompt,
             )
-            reply_text = response.text.strip() if response and response.text else (
-                "Evidence is available but the AI interpreter is temporarily offline."
-            )
+            reply_text = response.text.strip() if response and response.text else ""
+            if not reply_text:
+                return deterministic_answer()
         except Exception as exc:
             logger.warning("StrategyCopilotAgent Gemini call failed: %s", exc)
-            reply_text = "AI interpreter temporarily unavailable — please review the quantitative scorecard directly."
+            return deterministic_answer()
 
         evidence_cited = ["Verified Robustness Evidence", "Quantitative Metrics"]
         return {"reply": reply_text, "evidence_cited": evidence_cited}

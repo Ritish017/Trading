@@ -1,0 +1,22 @@
+.apex-workspaces > nav { display:flex; gap:6px; padding:8px 14px; overflow-x:auto; background:#101927; }
+.apex-workspaces > nav a { color:#afc0d4; text-decoration:none; padding:8px 12px; border-radius:7px; white-space:nowrap; }
+.apex-workspaces > nav a[aria-current] { background:#263a54; color:#fff; }
+.apex-workspaces > nav a:focus-visible { outline:2px solid #63d2ba; }
+.apex-workspaces > section[hidden] { display:none; }
+.apex-crypto-frame { display:block; width:100%; min-height:calc(100dvh - 55px); border:0; }
+.apex-setup { max-width:800px; margin:auto; padding:24px 16px; }
+.apex-setup h1 { font-size:24px; margin-bottom:8px; }
+.apex-setup form { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr)); gap:14px; margin-top:20px; }
+.apex-setup label { display:grid; gap:5px; }
+.apex-setup input { background:#101927; border:1px solid #53667e; color:#fff; border-radius:6px; padding:8px 10px; min-width:0; }
+.apex-setup button { background:#196354; color:white; border-radius:6px; padding:8px 12px; justify-self:start; }
+
+.apex-commodity-details { color:#c9d6e5; background:#111b2a; padding:8px 16px; }
+.apex-commodity-details summary { cursor:pointer; }
+.apex-commodity { padding:12px 0; }
+.apex-commodity h2 { font-weight:700; }
+.apex-commodity-scroll { overflow-x:auto; }
+.apex-commodity table { width:100%; text-align:left; }
+.apex-commodity th, .apex-commodity td { padding:6px 12px 6px 0; white-space:nowrap; }
+
+.apex-automation-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }

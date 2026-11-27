@@ -1,0 +1,24 @@
+[Unit]
+Description=APEX Crypto spot paper worker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=apex-crypto
+WorkingDirectory=/opt/apex-crypto
+Environment=APEX_CRYPTO_STATE_DIR=/var/lib/apex-crypto
+Environment=APEX_PAPER_CONTROL_DIR=/var/lib/apex-paper-controls
+Environment=LIVE_TRADING=false
+Environment=REAL_TRADING_ENABLED=false
+ExecStart=/opt/apex-crypto/venv/bin/python -m backend.app.crypto_paper_worker
+Restart=on-failure
+RestartSec=30s
+StateDirectory=apex-crypto
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

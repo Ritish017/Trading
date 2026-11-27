@@ -31,7 +31,8 @@ import { marketSimulator, MarketSimulator } from './marketSimulator';
 
 export type { SourceHealth };
 export type TickerCallback = (ticker: MarketTicker) => void;
-export type CandleCallback = (candle: OHLCV) => void;
+type CandleSource = "Exchange WebSocket" | "Simulator";
+export type CandleCallback = (candle: OHLCV, source: CandleSource) => void;
 
 export interface MarketDataServiceOptions {
   simulator?: MarketSimulator;
@@ -164,7 +165,7 @@ export class MarketDataService implements IMarketDataService {
     for (const [symbol, subs] of this.tickerSubscribers.entries()) {
       if (subs.size > 0 && !this.activeWsTickerSubs.has(symbol)) {
         const unsub = this.ws.subscribeTicker(symbol, (ticker) => {
-          this.broadcastTicker(symbol, ticker);
+          this.broadcastTicker(symbol, { ...ticker, source: "Exchange WebSocket" });
         });
         this.activeWsTickerSubs.set(symbol, unsub);
       }
@@ -175,7 +176,7 @@ export class MarketDataService implements IMarketDataService {
       if (subs.size > 0 && !this.activeWsCandleSubs.has(key)) {
         const [symbol, interval] = key.split(':') as [string, Timeframe];
         const unsub = this.ws.subscribeCandles(symbol, interval, (candle) => {
-          this.broadcastCandle(key, candle);
+          this.broadcastCandle(key, candle, "Exchange WebSocket");
         });
         this.activeWsCandleSubs.set(key, unsub);
       }
@@ -196,7 +197,7 @@ export class MarketDataService implements IMarketDataService {
           symbol,
           '1m',
           {
-            onTicker: (ticker) => this.broadcastTicker(symbol, ticker),
+            onTicker: (ticker) => this.broadcastTicker(symbol, { ...ticker, source: "Simulator" }),
           },
           800
         );
@@ -211,7 +212,7 @@ export class MarketDataService implements IMarketDataService {
           symbol,
           interval,
           {
-            onCandle: (candle) => this.broadcastCandle(key, candle),
+            onCandle: (candle) => this.broadcastCandle(key, candle, "Simulator"),
           },
           1000
         );
@@ -249,7 +250,7 @@ export class MarketDataService implements IMarketDataService {
     if (isLive) {
       if (!this.activeWsTickerSubs.has(symbol)) {
         const unsub = this.ws.subscribeTicker(symbol, (ticker) => {
-          this.broadcastTicker(symbol, ticker);
+          this.broadcastTicker(symbol, { ...ticker, source: "Exchange WebSocket" });
         });
         this.activeWsTickerSubs.set(symbol, unsub);
       }
@@ -260,7 +261,7 @@ export class MarketDataService implements IMarketDataService {
           symbol,
           '1m',
           {
-            onTicker: (ticker) => this.broadcastTicker(symbol, ticker),
+            onTicker: (ticker) => this.broadcastTicker(symbol, { ...ticker, source: "Simulator" }),
           },
           800
         );
@@ -301,7 +302,7 @@ export class MarketDataService implements IMarketDataService {
     if (isLive) {
       if (!this.activeWsCandleSubs.has(key)) {
         const unsub = this.ws.subscribeCandles(symbol, interval, (candle) => {
-          this.broadcastCandle(key, candle);
+          this.broadcastCandle(key, candle, "Exchange WebSocket");
         });
         this.activeWsCandleSubs.set(key, unsub);
       }
@@ -312,7 +313,7 @@ export class MarketDataService implements IMarketDataService {
           symbol,
           interval,
           {
-            onCandle: (candle) => this.broadcastCandle(key, candle),
+            onCandle: (candle) => this.broadcastCandle(key, candle, "Simulator"),
           },
           1000
         );
@@ -355,12 +356,12 @@ export class MarketDataService implements IMarketDataService {
     }
   }
 
-  private broadcastCandle(key: string, candle: OHLCV): void {
+  private broadcastCandle(key: string, candle: OHLCV, source: CandleSource): void {
     const subs = this.candleSubscribers.get(key);
     if (subs) {
       for (const cb of subs) {
         try {
-          cb(candle);
+          cb(candle, source);
         } catch {
           // Boundary protection against subscriber errors
         }
@@ -375,6 +376,10 @@ export class MarketDataService implements IMarketDataService {
     interval: Timeframe,
     limit = 200
   ): Promise<OHLCV[]> {
+    return (await this.fetchHistoricalSeries(symbol, interval, limit)).candles;
+  }
+
+  public async fetchHistoricalSeries(symbol: string, interval: Timeframe, limit = 200) {
     const cacheKey = `${symbol}:${interval}:${limit}`;
 
     // 1. If not strictly offline simulated, try external REST fetch
@@ -408,7 +413,7 @@ export class MarketDataService implements IMarketDataService {
           }));
           this.cachedCandles.set(cacheKey, candles);
           this.breaker.recordSuccess('binance_ws');
-          return candles;
+          return { candles, source: "Binance spot REST" };
         } else {
           this.breaker.recordFailure('binance_ws', `HTTP ${res.status}`);
         }
@@ -420,13 +425,12 @@ export class MarketDataService implements IMarketDataService {
     // 2. Fallback to cache if present and sufficient
     const cached = this.cachedCandles.get(cacheKey);
     if (cached && cached.length >= limit) {
-      return cached;
+      return { candles: cached, source: "Cached Binance spot REST" };
     }
 
     // 3. Fallback to High-Fidelity Simulator
     const simCandles = this.simulator.generateCandles(symbol, interval, limit);
-    this.cachedCandles.set(cacheKey, simCandles);
-    return simCandles;
+    return { candles: simCandles, source: "Simulated history" };
   }
 
   public async fetchTopPools(chain?: SupportedChain): Promise<LiquidityPool[]> {

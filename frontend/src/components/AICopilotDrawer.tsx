@@ -1,3 +1,4 @@
+import { getAuthHeaders } from '../utils/auth';
 import React, { useState } from 'react';
 import { Bot, Send, X, Sparkles, AlertCircle } from 'lucide-react';
 
@@ -35,7 +36,7 @@ export const AICopilotDrawer: React.FC<AICopilotDrawerProps> = ({
       if (userText.toLowerCase().includes('strategy') || userText.toLowerCase().includes('hypothesis')) {
         const res = await fetch('/api/ai/strategy-hypothesis', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: getAuthHeaders(),
           body: JSON.stringify({ query: userText }),
         });
         const data = await res.json();
@@ -47,7 +48,7 @@ export const AICopilotDrawer: React.FC<AICopilotDrawerProps> = ({
           },
         ]);
       } else {
-        const res = await fetch(`/api/intelligence/symbol/${encodeURIComponent(selectedSymbol)}`);
+        const res = await fetch(`/api/intelligence/symbol/${encodeURIComponent(selectedSymbol)}`, { headers: getAuthHeaders() });
         if (res.ok) {
           const data = await res.json();
           const stance = data.market_regime || data.classification || 'Consolidation';

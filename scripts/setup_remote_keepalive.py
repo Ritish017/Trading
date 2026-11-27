@@ -1,6 +1,7 @@
+import os
 import httpx
 
-API_KEY = "ibk_ylvk6pdsynfihu54cbuffnfmmpnlfwn7nbkysxlw44f2waf7clda"
+API_KEY = os.environ["INSTABOX_API_KEY"]
 MACHINE_ID = "m_agq54qfr6xew7zxz3munricwcy"
 BASE_URL = "https://api.instabox.sh/v1"
 

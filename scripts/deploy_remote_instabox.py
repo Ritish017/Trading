@@ -4,7 +4,7 @@ import time
 import httpx
 from backend.app.config import settings
 
-API_KEY = os.getenv("INSTABOX_API_KEY", "ibk_ylvk6pdsynfihu54cbuffnfmmpnlfwn7nbkysxlw44f2waf7clda")
+API_KEY = os.environ["INSTABOX_API_KEY"]
 MACHINE_ID = "m_agq54qfr6xew7zxz3munricwcy"
 BASE_URL = "https://api.instabox.sh/v1"
 

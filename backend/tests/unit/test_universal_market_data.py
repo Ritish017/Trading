@@ -848,3 +848,15 @@ class TestMarketDataServiceZeroMockEnforcement:
         intraday = await service.get_candles("GOLD", interval="5m", count=30)
         assert intraday == sample_candles
         service.universal_feed.get_intraday_candles.assert_called_once_with("GOLD", interval="5m")
+
+
+def test_mcx_quote_rejects_missing_exchange_timestamp(sample_upstox_gold_quote_payload):
+    from types import SimpleNamespace
+    from backend.app.market_data.universal_feed import universal_feed_service, MarketDataUnavailableError
+
+    data = sample_upstox_gold_quote_payload["data"]
+    data["MCX_FO:495213"].pop("timestamp")
+    data["MCX_FO:495213"].pop("last_trade_time", None)
+    contract = SimpleNamespace(instrument_key="MCX_FO|495213", exchange_token="495213")
+    with pytest.raises(MarketDataUnavailableError, match="provider timestamp"):
+        universal_feed_service._parse_quote_dict(data, contract, "GOLD")

@@ -1,0 +1,31 @@
+name: APEX verification
+on: [push, pull_request]
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r backend/requirements.txt pytest pytest-asyncio
+      - run: python -m pytest -q backend/tests/test_paper_reliability.py backend/tests/test_quant_correctness.py backend/tests/test_unified_paper_order.py backend/tests/test_database_persistence.py backend/tests/test_circuit_breaker.py backend/tests/test_corporate_action_integrity.py backend/tests/test_routing_canonical.py backend/tests/test_lifespans_hardening.py backend/tests/unit/test_universal_market_data.py
+  frontend:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        workspace: [frontend, crypto]
+    defaults:
+      run:
+        working-directory: ${{ matrix.workspace }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: ${{ matrix.workspace }}/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - if: matrix.workspace == 'crypto'
+        run: npm test

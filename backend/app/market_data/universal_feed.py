@@ -16,6 +16,7 @@ import time
 import math
 import logging
 import asyncio
+from datetime import datetime
 from typing import Dict, Any, List, Optional, Tuple
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -54,6 +55,9 @@ class UniversalQuote(BaseModel):
     instrument_key: str = Field(..., description="Exchange unique key, e.g. 'MCX_FO|495213'")
     trading_symbol: str = Field(..., description="Exchange trading symbol, e.g. 'GOLD FUT 04 DEC 26'")
     contract_expiry: Optional[str] = Field(None, description="Contract expiry date, e.g. '2026-12-04'")
+    lot_size: Optional[int] = None
+    tick_size_rupees: Optional[float] = None
+    is_in_rollover_window: Optional[bool] = None
     exchange: str = "MCX"
     currency: str = "INR"
     unit: str = Field(..., description="Quotation unit, e.g. '₹/10g', '₹/kg', '₹/bbl'")
@@ -153,9 +157,6 @@ class UniversalMarketDataFeed:
                 quote_body = v
                 break
 
-        if not quote_body and len(data) == 1:
-            quote_body = list(data.values())[0]
-
         if not quote_body:
             for k, v in data.items():
                 tsym = str(v.get("symbol") or v.get("trading_symbol") or "").replace(" ", "").upper()
@@ -197,14 +198,19 @@ class UniversalMarketDataFeed:
 
         # Execution timestamp
         ltt = quote_body.get("last_trade_time") or quote_body.get("timestamp")
-        if ltt:
+        try:
             try:
-                ltt_val = int(float(ltt))
-                ltt_ms = ltt_val if ltt_val > 1e11 else int(ltt_val * 1000)
+                timestamp = float(ltt)
             except (ValueError, TypeError):
-                ltt_ms = int(time.time() * 1000)
-        else:
-            ltt_ms = int(time.time() * 1000)
+                parsed = datetime.fromisoformat(str(ltt))
+                if parsed.tzinfo is None:
+                    raise ValueError("timestamp is missing a timezone")
+                timestamp = parsed.timestamp()
+            if not math.isfinite(timestamp) or timestamp <= 0:
+                raise ValueError("invalid timestamp")
+            ltt_ms = int(timestamp if timestamp > 1e11 else timestamp * 1000)
+        except (ValueError, TypeError, OverflowError) as exc:
+            raise MarketDataUnavailableError("Commodity quote has no valid provider timestamp") from exc
 
         # Standardized display unit & instrument ID
         canon = self._resolver.get_commodity_config(commodity_input) or {}
@@ -217,6 +223,9 @@ class UniversalMarketDataFeed:
             instrument_key=contract.instrument_key,
             trading_symbol=contract.trading_symbol,
             contract_expiry=contract.expiry_date,
+            lot_size=contract.lot_size,
+            tick_size_rupees=contract.tick_size_rupees,
+            is_in_rollover_window=contract.is_in_rollover_window,
             exchange="MCX",
             currency="INR",
             unit=unit_label,

@@ -25,11 +25,13 @@ def test_paper_positions_route_is_singular():
     assert len(matching) == 1, f"Expected exactly 1 GET /api/paper/positions route, found {len(matching)}"
 
 @pytest.mark.asyncio
-async def test_canonical_paper_positions_http_payload():
+async def test_canonical_paper_positions_http_payload(monkeypatch):
     """Execute HTTP GET /api/paper/positions and verify canonical unified portfolio payload."""
+    from backend.app.config import settings
+    monkeypatch.setattr(settings, "api_auth_token", "routing-test-token")
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
-        resp = await client.get("/api/paper/positions")
+        resp = await client.get("/api/paper/positions", headers={"X-API-Key":"routing-test-token"})
         assert resp.status_code == 200
         data = resp.json()
 

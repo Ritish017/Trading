@@ -1,3 +1,5 @@
+from backend.app.paper_trading.pause import paper_entries_paused
+from backend.app.paper_trading.ledger import close_durable_position, place_durable_order
 """
 APEX Live Paper Session Runner & Evidence Orchestrator
 ======================================================
@@ -1249,7 +1251,8 @@ class LivePaperSessionRunner:
                 )
 
             # Execute paper exit via canonical close_position
-            res = self.paper_engine.close_position(pos_id=open_pos["id"], close_price=current_price)
+            res = await close_durable_position(open_pos["id"], current_price, "primary_personal_account", self.paper_engine.initial_capital)
+            await self.paper_engine.load_from_db()
             if res.get("status") == "CLOSED":
                 trade = res.get("trade", {})
                 fill_price = trade.get("exitPrice", current_price)
@@ -1258,11 +1261,6 @@ class LivePaperSessionRunner:
                 exit_frictions = trade.get("exit_frictions", {})
                 total_fees = exit_frictions.get("total_fees", 0.0)
 
-                # Persist trade closure to database
-                try:
-                    await self.paper_engine.sync_close_to_db(open_pos["id"], trade)
-                except Exception as e:
-                    logger.debug(f"[SESSION RUNNER] DB sync close notice: {e}")
 
                 self.session_stats["positions_closed"] += 1
                 self.session_stats["gross_pnl"] += gross_pnl
@@ -1532,17 +1530,19 @@ class LivePaperSessionRunner:
         )
 
         # 2. Execute order in paper engine
-        res = self.paper_engine.execute_order(order_req)
+        if paper_entries_paused("india"):
+            return
+        res = await place_durable_order(order_req, "primary_personal_account", self.paper_engine.initial_capital)
+        if res.get("is_idempotent_replay"):
+            await self.paper_engine.load_from_db()
+            return
+        if res.get("status") == "FILLED":
+            await self.paper_engine.load_from_db()
         if res.get("status") == "FILLED":
             self.session_stats["paper_fills"] += 1
             self.session_stats["positions_opened"] += 1
-            fill_price = res.get("fill_price", entry_price)
+            fill_price = res["fill"]["price"]
 
-            # Persist order and open position to PostgreSQL / SQLite
-            try:
-                await self.paper_engine.sync_order_to_db(res.get("order", {}), res.get("position", {}))
-            except Exception as e:
-                logger.debug(f"[SESSION RUNNER] DB sync order notice: {e}")
 
             # Log PAPER_ORDER_FILLED
             await self.evidence_logger.log_event(
@@ -1592,7 +1592,8 @@ class LivePaperSessionRunner:
             quote = canonical_store.get_canonical_quote(sym)
             current_price = quote.ltp if quote and quote.ltp else pos.get("entryPrice", 100.0)
 
-            res = self.paper_engine.close_position(pos_id=pos["id"], close_price=current_price)
+            res = await close_durable_position(pos["id"], current_price, "primary_personal_account", self.paper_engine.initial_capital)
+            await self.paper_engine.load_from_db()
             if res.get("status") == "CLOSED":
                 trade = res.get("trade", {})
                 fill_price = trade.get("exitPrice", current_price)
@@ -1601,11 +1602,6 @@ class LivePaperSessionRunner:
                 exit_frictions = trade.get("exit_frictions", {})
                 total_fees = exit_frictions.get("total_fees", 0.0)
 
-                # Persist trade closure to database
-                try:
-                    await self.paper_engine.sync_close_to_db(pos["id"], trade)
-                except Exception as e:
-                    logger.debug(f"[SESSION RUNNER] DB sync close notice: {e}")
 
                 self.session_stats["positions_closed"] += 1
                 self.session_stats["gross_pnl"] += gross_pnl

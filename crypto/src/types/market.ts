@@ -60,6 +60,7 @@ export interface OHLCV {
  * 24-hour rolling market ticker snapshot.
  */
 export interface MarketTicker {
+  source?: "Exchange WebSocket" | "Simulator";
   symbol: string;         // e.g. "BTC/USDT", "SOL/USDC"
   price: number;          // Current spot price in USD
   change24h: number;      // 24h percentage change (e.g. +3.45 or -1.20)

@@ -98,7 +98,7 @@ function toMarketQuote(raw: any, isIndex = false): MarketQuote {
   };
 }
 
-export default function App() {
+export default function App({ accessRevision = 0, watchlist = "" }: { accessRevision?: number; watchlist?: string }) {
   // 1. Core State — strictly initialized from canonical definitions without localStorage price contamination
   const [indices, setIndices] = useState<MarketIndex[]>(INITIAL_INDICES);
   const [stocks, setStocks] = useState<NSEStock[]>(INITIAL_NSE_STOCKS);
@@ -122,23 +122,9 @@ export default function App() {
   const [candles, setCandles] = useState<Record<string, IndianCandle[]>>({});
 
   // Paper Trading Account State
-  const [paperBalance, setPaperBalance] = useState<number>(() => {
-    try {
-      const saved = localStorage.getItem('apexnse_balance');
-      return saved ? Number(saved) : 1000000;
-    } catch {
-      return 1000000;
-    }
-  });
-
-  const [paperPositions, setPaperPositions] = useState<PaperPosition[]>(() => {
-    try {
-      const saved = localStorage.getItem('apexnse_positions');
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [paperBalance, setPaperBalance] = useState(0);
+  const [paperPositions, setPaperPositions] = useState<PaperPosition[]>([]);
+  const paperRetryKeys = React.useRef(new Map<string, string>());
 
   // Modals & Auxiliary Views State
   const [isAIModalOpen, setIsAIModalOpen] = useState<boolean>(false);
@@ -160,15 +146,6 @@ export default function App() {
   const [selectedSymbolIntelligence, setSelectedSymbolIntelligence] = useState<AICommentary | undefined>(undefined);
   const [isNarrativeLoading, setIsNarrativeLoading] = useState<boolean>(false);
   const [isSymbolIntelligenceLoading, setIsSymbolIntelligenceLoading] = useState<boolean>(false);
-
-  // Persistence Effects (Only preferences & portfolio, NEVER live market prices)
-  useEffect(() => {
-    localStorage.setItem('apexnse_balance', paperBalance.toString());
-  }, [paperBalance]);
-
-  useEffect(() => {
-    localStorage.setItem('apexnse_positions', JSON.stringify(paperPositions));
-  }, [paperPositions]);
 
   // Poll /health/data-feed to track Provider Status (LIVE vs SIMULATED vs DISCONNECTED)
   useEffect(() => {
@@ -427,7 +404,7 @@ export default function App() {
   const fetchSymbolIntelligence = async (symbol: string) => {
     try {
       setIsSymbolIntelligenceLoading(true);
-      const res = await fetch(`/api/intelligence/symbol/${encodeURIComponent(symbol)}`);
+      const res = await fetch(`/api/intelligence/symbol/${encodeURIComponent(symbol)}`, { headers: getAuthHeaders() });
       if (res.ok) {
         const data: AICommentary = await res.json();
         setSelectedSymbolIntelligence(data);
@@ -449,18 +426,38 @@ export default function App() {
   useEffect(() => {
     const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const wsHost = window.location.host;
-    const wsUrl = `${wsProtocol}//${wsHost}/ws/ticks`;
+    const wsUrl = (import.meta as ImportMeta & { env: Record<string, string> }).env.VITE_APEX_WS_URL
+      || `${wsProtocol}//${wsHost}/ws/ticks`;
     
     let ws: WebSocket | null = null;
 
-    try {
-      ws = new WebSocket(wsUrl);
+    let retryTimer: number | undefined;
+    let attempt = 0;
+    let stopped = false;
+    function retry() {
+      if (stopped || retryTimer !== undefined) return;
+      retryTimer = window.setTimeout(() => {
+        retryTimer = undefined;
+        connect();
+      }, Math.min(30000, 1000 * 2 ** Math.min(attempt++, 5)));
+    }
+
+    function connect() {
+      try {
+        ws = new WebSocket(wsUrl);
+      } catch {
+        retry();
+        return;
+      }
 
       ws.onopen = () => {
+        if (stopped) return;
+        attempt = 0;
         setWsConnected(true);
       };
 
       ws.onmessage = (event) => {
+        if (stopped) return;
         try {
           const payload = JSON.parse(event.data);
           if (payload.type === 'TICK' && payload.data) {
@@ -513,39 +510,47 @@ export default function App() {
         }
       };
 
-      ws.onerror = () => {
-        setWsConnected(false);
-      };
+      ws.onerror = () => { if (!stopped) setWsConnected(false); };
 
       ws.onclose = () => {
+        if (stopped) return;
         setWsConnected(false);
+        retry();
       };
-    } catch {
-      setWsConnected(false);
     }
 
+    connect();
     return () => {
-      if (ws) ws.close();
+      stopped = true;
+      window.clearTimeout(retryTimer);
+      ws?.close();
     };
   }, []);
 
-  // Fetch initial Paper Trading State from Backend
+  // Refresh the committed portfolio, including automatic exits and account changes.
   useEffect(() => {
-    fetch('/api/paper/positions', {
-      headers: getAuthHeaders(),
-    })
-      .then((res) => {
-        if (!res.ok) return null;
-        return res.json();
-      })
-      .then((data) => {
-        if (data && Array.isArray(data.positions)) {
-          setPaperPositions(data.positions);
-          if (data.available_capital !== undefined) setPaperBalance(data.available_capital);
-        }
-      })
-      .catch(() => {});
-  }, []);
+    const controller = new AbortController();
+    setPaperPositions([]);
+    setPaperBalance(0);
+    paperRetryKeys.current.clear();
+    async function refresh() {
+      try {
+        const response = await fetch('/api/paper/positions', {
+          headers: getAuthHeaders(), signal: controller.signal,
+        });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (controller.signal.aborted) return;
+        if (Array.isArray(data.positions)) setPaperPositions(data.positions);
+        if (data.available_capital !== undefined) setPaperBalance(data.available_capital);
+      } catch {
+        // A transient disconnect leaves the last confirmed portfolio visible.
+      }
+    }
+    void refresh();
+    const timer = window.setInterval(refresh, 10000);
+    return () => { controller.abort(); window.clearInterval(timer); };
+  }, [accessRevision]);
 
   // Sync Candlestick History and Positions PnL on Canonical Tick
   useEffect(() => {
@@ -618,7 +623,7 @@ export default function App() {
     setIsAIModalOpen(true);
     try {
       const targetStock = stocks.find((s) => s.symbol === symbol) || selectedStock;
-      const res = await fetch(`/api/intelligence/symbol/${encodeURIComponent(targetStock.symbol)}`);
+      const res = await fetch(`/api/intelligence/symbol/${encodeURIComponent(targetStock.symbol)}`, { headers: getAuthHeaders() });
       if (res.ok) {
         const data = await res.json();
         setAiReport({
@@ -671,6 +676,12 @@ export default function App() {
     stopLoss?: number;
   }) => {
     const targetStock = stocks.find((s) => s.symbol === order.symbol) || selectedStock;
+    const orderSignature = JSON.stringify(order);
+    let retryKey = paperRetryKeys.current.get(orderSignature);
+    if (!retryKey) {
+      retryKey = crypto.randomUUID();
+      paperRetryKeys.current.set(orderSignature, retryKey);
+    }
     try {
       const res = await fetch('/api/paper/order', {
         method: 'POST',
@@ -684,14 +695,17 @@ export default function App() {
           price: targetStock.price,
           targetPrice: order.targetPrice,
           stopLoss: order.stopLoss,
+          idempotency_key: retryKey,
         }),
       });
       if (res.ok) {
         const data = await res.json();
         if (data.status === 'FILLED' && data.position) {
-          setPaperPositions((prev) => [data.position, ...prev]);
+          paperRetryKeys.current.delete(orderSignature);
+          setPaperPositions((prev) => [data.position, ...prev.filter((position) => position.id !== data.position.id)]);
           if (data.available_capital !== undefined) setPaperBalance(data.available_capital);
         } else if (data.status === 'REJECTED') {
+          paperRetryKeys.current.delete(orderSignature);
           alert(`Order Rejected: ${data.reason}`);
         } else {
           alert(`Order Error: ${data.detail || data.reason || 'Unexpected order status'}`);
@@ -716,9 +730,11 @@ export default function App() {
       });
       if (res.ok) {
         const data = await res.json();
-        if (data.status === 'CLOSED' || data.status === 'PARTIALLY_CLOSED' || data.success !== false) {
+        if (data.status === 'CLOSED' || data.status === 'PARTIALLY_CLOSED') {
           if (data.available_capital !== undefined) setPaperBalance(data.available_capital);
-          setPaperPositions((prev) => prev.filter((p) => p.id !== id));
+          setPaperPositions((prev) => data.status === 'PARTIALLY_CLOSED' && data.position
+            ? prev.map((p) => p.id === id ? data.position : p)
+            : prev.filter((p) => p.id !== id));
         } else {
           alert(`Failed to close position for ${pos.symbol}: ${data.reason || data.detail || 'Execution rejected'}`);
         }
@@ -820,6 +836,12 @@ export default function App() {
     return false;
   });
 
+  const pinnedSymbols = new Set(watchlist.toUpperCase().split(',').map((symbol) => symbol.trim()).filter(Boolean));
+  const prioritizedStocks = [...filteredStocks].sort((a, b) => {
+    const pinned = (symbol: string) => Number(pinnedSymbols.has(symbol) || pinnedSymbols.has(symbol.replace(/\.(NS|BO)$/, '')));
+    return pinned(b.symbol) - pinned(a.symbol);
+  });
+
   const indexQuotes: MarketQuote[] = (indices || []).map((idx) => toMarketQuote(idx, true));
 
   return (
@@ -855,7 +877,7 @@ export default function App() {
       {/* 4. Dynamic Modular Workspaces */}
       {activePage === 'terminal' && (
         <TradingTerminalPage
-          stocks={filteredStocks}
+          stocks={prioritizedStocks}
           selectedStock={selectedStock}
           selectedSymbol={selectedSymbol}
           onSelectStock={(st) => setSelectedSymbol(st?.symbol || 'RELIANCE.NS')}

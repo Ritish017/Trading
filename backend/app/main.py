@@ -1298,14 +1298,15 @@ async def get_forecast_accuracy():
     for fcs in forecast_store._forecasts.values():
         all_fcs.extend(fcs)
     
-    evaluated = [f for f in all_fcs if f.status == "EVALUATED" and f.realized_price is not None]
+    evaluated = [f for f in all_fcs if f.status == "EVALUATED" and f.realized_price is not None and not f.is_synthetic_legacy]
     if not evaluated:
         return {
             "evaluated_forecasts_count": 0,
-            "directional_accuracy_pct": 100.0,
-            "mean_absolute_error_pct": 0.0,
+            "directional_accuracy_pct": None,
+            "mean_absolute_error_pct": None,
             "active_unverified_count": len(all_fcs),
-            "status": "CALIBRATION_ACTIVE",
+            "status": "INSUFFICIENT_EVALUATED_DATA",
+            "message": "Zero verified forward evaluations completed. Accuracy metrics withheld under zero-mock policy.",
         }
 
     correct_direction = 0
@@ -1315,7 +1316,8 @@ async def get_forecast_accuracy():
         actual_dir = 1 if (fc.realized_price - fc.current_price) > 0 else -1
         if exp_dir == actual_dir:
             correct_direction += 1
-        pct_err = abs((fc.realized_price - fc.base_scenario.price_target) / fc.realized_price) * 100.0
+        base_tgt = getattr(fc.base_scenario, "target_price", getattr(fc.base_scenario, "price_target", fc.current_price))
+        pct_err = abs((fc.realized_price - base_tgt) / fc.realized_price) * 100.0
         total_error += pct_err
 
     return {
@@ -1325,6 +1327,125 @@ async def get_forecast_accuracy():
         "active_unverified_count": len(all_fcs) - len(evaluated),
         "status": "CALIBRATED",
     }
+
+
+# ===========================================================================
+# APEX Phase 4: Out-of-Sample Validation & Paper Trading Endpoints
+# ===========================================================================
+
+@app.get("/api/v1/validation/forecasts")
+async def get_validation_forecast_snapshots(
+    instrument_id: Optional[str] = None,
+    limit: Optional[int] = 50,
+):
+    """Returns append-only immutable forecast snapshots with cryptographic SHA-256 fingerprints."""
+    from backend.app.validation_engine.snapshot_store import snapshot_store
+    snaps = snapshot_store.list_snapshots(instrument_id=instrument_id, limit=limit)
+    return [s.model_dump() for s in snaps]
+
+
+@app.post("/api/v1/validation/snapshot")
+async def create_validation_snapshot(
+    instrument_id: str,
+    horizon: str = "1D",
+):
+    """Creates and cryptographically seals an immutable forecast snapshot from latest verified forecast."""
+    from backend.app.ai_engine.forecast_store import forecast_store
+    from backend.app.validation_engine.snapshot_store import snapshot_store
+    from backend.app.validation_engine.models import ForecastHorizon
+
+    fc = forecast_store.get_latest_forecast(instrument_id)
+    if not fc:
+        raise HTTPException(status_code=404, detail=f"No verified forecast found for {instrument_id}")
+
+    try:
+        hz_enum = ForecastHorizon(horizon)
+    except ValueError:
+        hz_enum = ForecastHorizon.ONE_DAY
+
+    snap = snapshot_store.create_snapshot_from_forecast(fc, horizon=hz_enum)
+    return snap.model_dump()
+
+
+@app.get("/api/v1/validation/evaluations")
+async def get_forward_evaluations(
+    instrument_id: Optional[str] = None,
+    limit: Optional[int] = 50,
+):
+    """Returns out-of-sample forward evaluations against realized exchange prices."""
+    from backend.app.validation_engine.forward_validator import forward_validator
+    evals = forward_validator.list_evaluations(instrument_id=instrument_id, limit=limit)
+    return [e.model_dump() for e in evals]
+
+
+@app.post("/api/v1/validation/evaluate")
+async def trigger_forward_evaluation(
+    snapshot_id: str,
+    realized_price: Optional[float] = None,
+):
+    """Evaluates an immutable snapshot against realized exchange market prices."""
+    from backend.app.validation_engine.snapshot_store import snapshot_store
+    from backend.app.validation_engine.forward_validator import forward_validator
+    from backend.app.validation_engine.paper_execution_engine import paper_execution_engine
+    from backend.app.validation_engine.reasoning_evaluator import reasoning_evaluator
+    from backend.app.validation_engine.models import ExitReason
+
+    snap = snapshot_store.get_snapshot(snapshot_id)
+    if not snap:
+        raise HTTPException(status_code=404, detail=f"Snapshot {snapshot_id} not found in immutable ledger")
+
+    try:
+        evaluation = await forward_validator.evaluate_snapshot(snap, realized_price=realized_price)
+        post_mortem = reasoning_evaluator.evaluate_reasoning(snap, evaluation)
+
+        # Check if an open paper trade exists for this snapshot and close it
+        trades = paper_execution_engine.list_trades(instrument_id=snap.instrument_id)
+        open_trades = [t for t in trades if t.snapshot_id == snap.snapshot_id and t.status.value == "OPEN"]
+        for t in open_trades:
+            exit_reason = (
+                ExitReason.TARGET_HIT if evaluation.target_hit
+                else (ExitReason.INVALIDATION_BREACHED if evaluation.invalidation_triggered else ExitReason.HORIZON_EXPIRY)
+            )
+            paper_execution_engine.close_trade(
+                trade_id=t.trade_id,
+                exit_price=evaluation.realized_price,
+                exit_reason=exit_reason,
+                exit_timestamp=evaluation.evaluated_at,
+                asset_class=snap.asset_class,
+            )
+
+        return {
+            "evaluation": evaluation.model_dump(),
+            "reasoning_post_mortem": post_mortem.model_dump(),
+        }
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.get("/api/v1/validation/paper-ledger")
+async def get_paper_trading_ledger():
+    """Returns simulated paper execution ledger, itemized frictions, and equity curve."""
+    from backend.app.validation_engine.paper_execution_engine import paper_execution_engine
+    trades = paper_execution_engine.list_trades(limit=100)
+    summary = paper_execution_engine.get_portfolio_summary()
+    return {
+        "portfolio_summary": summary,
+        "trades": [t.model_dump() for t in trades],
+    }
+
+
+@app.get("/api/v1/validation/analytics")
+async def get_validation_analytics():
+    """Returns comprehensive statistical calibration, MAE, RMSE, Brier score, and segmentations."""
+    from backend.app.validation_engine.analytics_engine import analytics_engine
+    return analytics_engine.get_segmented_analytics()
+
+
+@app.get("/api/v1/validation/gate-status")
+async def get_validation_gate_status():
+    """Returns 5-session tracking status and permanent live-trading safety lock status."""
+    from backend.app.validation_engine.session_tracker import validation_gate_keeper
+    return validation_gate_keeper.get_gate_status()
 
 # --- Paper Trading API ---
 @app.post("/api/paper/order")

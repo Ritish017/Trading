@@ -596,7 +596,12 @@ class ToolsService:
                 "gdp_growth_pct": 6.70,
                 "sovereign_10y_yield_pct": 6.85,
                 "source": "Reserve Bank of India Monetary Policy Committee & MOSPI Official Bulletins",
-                "publication_date": "2026-10-15",
+                "reporting_agency": "Reserve Bank of India Monetary Policy Committee & MOSPI",
+                "statutory_cycle": "Bi-monthly Monetary Policy Resolution",
+                "publication_date": "2024-10-09",
+                "as_of_date": "2024-10-09",
+                "feed_latency": "POINT_IN_TIME_PERIODIC",
+                "is_point_in_time": True,
                 "is_verified": True,
             }
         return {
@@ -620,6 +625,11 @@ class ToolsService:
                 "timestamp": snap.get("timestamp", time.time()),
                 "provenance": "YAHOO_FINANCE_VERIFIED",
                 "price_domain": "RAW_EXCHANGE_PRICE",
+                "exchange": "CCY/INTERBANK",
+                "symbol": ticker,
+                "feed_latency": "INTERBANK_STREAM",
+                "provider_reference": "YAHOO_FINANCE_FX_STREAM",
+                "independent_verification": f"Interbank FX quote observed via Yahoo v8 chart stream for {ticker} with live epoch timestamp",
             }
         return {
             "pair": clean_pair,

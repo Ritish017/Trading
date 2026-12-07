@@ -3,6 +3,7 @@ import { access } from 'node:fs/promises';
 import { basename, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { after, before, test } from 'node:test';
+import { assertCandles } from './market_data_assertions.mjs';
 
 const modulePath = process.env.APEX_PLAYWRIGHT_MODULE;
 const { chromium, devices } = modulePath
@@ -10,7 +11,7 @@ const { chromium, devices } = modulePath
   : await import('playwright');
 const indiaDist = resolve(process.env.APEX_INDIA_DIST ?? 'frontend/dist');
 const cryptoDist = resolve(process.env.APEX_CRYPTO_DIST ?? 'crypto/dist');
-const origin = 'http://apex.test';
+const origin = 'https://apex.test';
 const demoKey = 'playwright-demo-fixture';
 let browser;
 
@@ -45,7 +46,9 @@ async function serveBuild(route, pathname) {
 
 async function withPage(run, options = {}) {
   const context = await browser.newContext(options);
-  const state = { controls: { configured: true, all: false, india: false, crypto: false }, writes: [], failWrite: false, replayCandles: [] };
+  const state = { controls: { configured: true, all: false, india: false, crypto: false }, writes: [], failWrite: false,
+    replayCandles: [], quotes: [], feed: null, cryptoStatus: { status: 'RUNNING', decisions: [] },
+    balance: 0, position: null, orderReplies: [], orders: [], closes: [], backtest: null, signalScan: null, cryptoCandles: null };
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -53,6 +56,9 @@ async function withPage(run, options = {}) {
   await context.route('**/*', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
+    if (url.origin === 'https://api.binance.com' && url.pathname === '/api/v3/klines' && state.cryptoCandles) {
+      return route.fulfill({ json: state.cryptoCandles, headers: { 'Access-Control-Allow-Origin': origin } });
+    }
     if (url.origin !== origin) return route.fulfill({ status: 503, body: '' });
     if (url.pathname === '/api/paper/automation') {
       if (request.headers()['x-api-key'] !== demoKey) return route.fulfill({ status: 401, json: {} });
@@ -65,7 +71,38 @@ async function withPage(run, options = {}) {
       return route.fulfill({ json: state.controls });
     }
     if (url.pathname === '/api/crypto-paper/status') {
-      return route.fulfill({ json: { status: 'RUNNING', decisions: [] } });
+      return route.fulfill({ json: state.cryptoStatus });
+    }
+    if (url.pathname === '/health/data-feed' && state.feed) {
+      return route.fulfill({ json: state.feed });
+    }
+    if (url.pathname === '/api/market/quotes' && state.quotes.length) {
+      return route.fulfill({ json: state.quotes });
+    }
+    if (url.pathname === '/api/paper/positions') {
+      return route.fulfill({ json: { available_capital: state.balance, positions: state.position ? [state.position] : [] } });
+    }
+    if (url.pathname === '/api/paper/order' && request.method() === 'POST') {
+      state.orders.push(request.postDataJSON());
+      const reply = state.orderReplies.shift();
+      if (!reply) return route.fulfill({ status: 503, json: { detail: 'Unexpected paper order' } });
+      if (reply.body.status === 'FILLED') {
+        state.position = reply.body.position;
+        state.balance = reply.body.available_capital;
+      }
+      return route.fulfill({ status: reply.status, json: reply.body });
+    }
+    if (url.pathname === '/api/paper/close/test-position' && request.method() === 'POST') {
+      state.closes.push(request.postDataJSON());
+      state.position = null;
+      state.balance = 100000;
+      return route.fulfill({ json: { status: 'CLOSED', available_capital: state.balance } });
+    }
+    if (url.pathname === '/api/signals/scan' && state.signalScan) {
+      return route.fulfill({ json: state.signalScan });
+    }
+    if (url.pathname === '/api/backtest/run' && state.backtest) {
+      return route.fulfill({ json: state.backtest });
     }
     if (url.pathname.startsWith('/api/market/candles/') && url.searchParams.get('count') === '60') {
       return route.fulfill({ json: { candles: state.replayCandles } });
@@ -279,6 +316,124 @@ test('replay reveals loaded candles in chronological order', async () => {
   });
 });
 
+test('India identifies a simulated price feed and stops claiming it when status goes offline', async () => {
+  await withPage(async (page, state) => {
+    state.feed = { status: 'CONNECTED', mode: 'LIVE', active_provider: 'MOCK', is_live: true };
+    await page.goto(origin + '/#india');
+    await page.getByText('SIMULATED MARKET DATA', { exact: true }).waitFor();
+    assert.equal(await page.getByText('LIVE MARKET FEED', { exact: true }).count(), 0);
+    state.feed = null;
+    await page.getByText('LIVE FEED UNAVAILABLE', { exact: true }).waitFor({ timeout: 9000 });
+  });
+});
+
+test('paper order rejection, retry, fill and close reconcile the visible portfolio', async () => {
+  await withPage(async (page, state) => {
+    state.balance = 100000;
+    state.quotes = [{ symbol: 'RELIANCE.NS', ltp: 123.45, previous_close: 121, provider: 'MOCK',
+      provider_mode: 'SIMULATED', market_data_status: 'SIMULATED', provider_timestamp: Math.floor(Date.now() / 1000) }];
+    const position = { id: 'test-position', symbol: 'RELIANCE.NS', companyName: 'Reliance',
+      side: 'BUY', type: 'BUY', productType: 'CNC (Delivery)', quantity: 2,
+      entryPrice: 123.45, currentPrice: 123.45, unrealizedPnL: 0, unrealizedPnLPercent: 0 };
+    state.orderReplies = [
+      { status: 200, body: { status: 'REJECTED', reason: 'Fixture restriction' } },
+      { status: 503, body: { detail: 'Fixture timeout' } },
+      { status: 200, body: { status: 'FILLED', position, available_capital: 99753.10 } },
+    ];
+    await page.goto(origin + '/#india');
+    await page.getByRole('button', { name: 'Paper Order Terminal', exact: true }).click();
+    await page.getByRole('button', { name: 'New Order', exact: true }).click();
+    const ticket = page.getByRole('dialog', { name: 'NSE Paper Order Terminal' });
+    await ticket.getByLabel('Order Quantity (Shares):').fill('2');
+    const order = ticket.getByRole('button', { name: 'Execute BUY Order (2 Shares)', exact: true });
+    for (const expected of [/Order Rejected.*Fixture restriction/, /Failed to place.*Fixture timeout/]) {
+      const result = page.waitForEvent('dialog').then(async (dialog) => {
+        const message = dialog.message();
+        await dialog.accept();
+        assert.match(message, expected);
+      });
+      await order.click();
+      await result;
+      assert.equal(await page.getByRole('button', { name: 'Positions (0)', exact: true }).count(), 1);
+    }
+    await order.click();
+    await ticket.getByRole('heading', { name: 'Active Paper Positions' }).waitFor();
+    assert.equal(state.orders.length, 3);
+    assert.notEqual(state.orders[0].idempotency_key, state.orders[1].idempotency_key);
+    assert.equal(state.orders[1].idempotency_key, state.orders[2].idempotency_key);
+    assert.equal(state.orders[2].price, 123.45);
+    assert.equal(state.orders[2].quantity, 2);
+    await ticket.getByRole('button', { name: 'Close paper order' }).click();
+    await page.getByRole('button', { name: 'Positions (1)', exact: true }).waitFor();
+    await page.getByRole('row', { name: /RELIANCE/ }).getByRole('button', { name: 'Close', exact: true }).click();
+    await page.getByText('No active paper trading positions.', { exact: true }).waitFor();
+    assert.deepEqual(state.closes, [{ close_price: 123.45 }]);
+  });
+});
+
+test('backtest results render the returned metrics and preserve zero values', async () => {
+  await withPage(async (page, state) => {
+    state.backtest = { status: 'SUCCESS', netProfit: 125, totalTrades: 4, totalReturnPct: 0,
+      winRate: 0, profitFactor: 0, sharpeRatio: 0, walk_forward_status: 'INSUFFICIENT' };
+    await page.goto(origin + '/#india');
+    await page.getByRole('button', { name: /^Quant Research Lab/ }).click();
+    await page.getByRole('button', { name: 'Backtest & Replay', exact: true }).click();
+    await page.getByRole('button', { name: 'Execute Event-Driven Backtest', exact: true }).click();
+    await page.getByText('INSUFFICIENT', { exact: true }).waitFor();
+    await page.getByText(/Total return: 0% across 4 executed trades/).waitFor();
+    assert.equal(await page.getByText('Backtest Execution Notice', { exact: true }).count(), 0);
+  });
+});
+
+test('Crypto identifies simulated candles during a provider outage and displays paper worker evidence', async () => {
+  await withPage(async (page, state) => {
+    state.cryptoStatus = { status: 'DEGRADED', positions: [{ symbol: 'BTC/USDT', units: 0.2 }],
+      decisions: [{ symbol: 'BTC/USDT', bar_at: 1796634300, side: '', quantity: 0, price: null, reason: 'DATA_UNAVAILABLE' }] };
+    await page.goto(origin + '/#crypto');
+    await page.getByText(/Crypto paper worker.*DEGRADED/).click();
+    await page.getByText(/Paper holding.*BTC\/USDT/).waitFor();
+    await page.getByText(/DATA UNAVAILABLE/, { exact: false }).waitFor();
+    const frame = page.frameLocator('iframe[title="APEX Crypto workspace"]');
+    await frame.getByText(/History: Simulated history/).waitFor({ timeout: 12000 });
+    assert.equal(await frame.getByText(/History: Binance/).count(), 0);
+  });
+});
+
+test('signal scan shows an error and recovers on a successful empty response', async () => {
+  await withPage(async (page, state) => {
+    await page.goto(origin + '/#india');
+    await page.getByRole('button', { name: /^Intelligence & Commodities/ }).click();
+    await page.getByRole('button', { name: /^Signal Center/ }).click();
+    const scan = page.getByRole('button', { name: 'SCAN UNIVERSE', exact: true });
+    await scan.click();
+    await page.getByText('Scan failed: 503', { exact: true }).waitFor();
+    state.signalScan = { is_market_open: true, market_regime: 'SIDEWAYS',
+      qualified: [], watchlist: [], rejected: [], total_scanned: 0 };
+    await scan.click();
+    await page.getByText('SIDEWAYS', { exact: true }).waitFor();
+    await page.getByText('No qualified signals', { exact: true }).waitFor();
+    assert.equal(await page.getByText('Scan failed: 503', { exact: true }).count(), 0);
+  });
+});
+
+test('Crypto distinguishes provider response from simulation and reloads the requested chart interval', async () => {
+  await withPage(async (page, state) => {
+    state.cryptoCandles = Array.from({ length: 250 }, (_, index) =>
+      [1796634000000 - (249 - index) * 3600000, '100', '105', '95', '102', '25']);
+    await page.goto(origin + '/#crypto');
+    const frame = page.frameLocator('iframe[title="APEX Crypto workspace"]');
+    await frame.getByText(/History: Binance spot REST/).waitFor({ timeout: 12000 });
+    const request = page.waitForRequest((item) => {
+      const url = new URL(item.url());
+      return url.origin === 'https://api.binance.com' && url.pathname === '/api/v3/klines' &&
+        url.searchParams.get('interval') === '15m';
+    });
+    await frame.getByRole('button', { name: '15m', exact: true }).click();
+    assert.ok(new URL((await request).url()).searchParams.get('symbol'));
+    await frame.getByText(/History: Binance spot REST/).waitFor({ timeout: 12000 });
+  });
+});
+
 const localUrl = process.env.APEX_E2E_BASE_URL;
 test('browser reaches real local FastAPI readiness and simulated feed through Vite', { skip: !localUrl }, async () => {
   assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(new URL(localUrl).hostname), 'Use an isolated local paper demo');
@@ -299,7 +454,8 @@ test('browser reaches real local FastAPI readiness and simulated feed through Vi
       assert.equal(history.status(), 200);
       const { candles } = await history.json();
       assert.equal(candles.length, 5);
-      assert.ok(candles.every((candle) => Number.isFinite(candle.close) && candle.close > 0));
+      assert.ok(assertCandles(candles).every((source) => source === 'MOCK' || source === 'DEV_MOCK'),
+        'the isolated paper demo must return explicitly simulated candles');
     } finally {
       await page.close();
     }

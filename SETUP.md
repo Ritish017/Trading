@@ -62,3 +62,22 @@ npm run test:ui
 ```
 
 The fixture suite runs without a backend. To include the local API scenario, start the paper demo in a separate terminal, then set `$env:APEX_E2E_BASE_URL = 'http://127.0.0.1:5174'` before running `npm run test:ui`. The CI workflow runs the fixture suite before starting the local demo.
+
+## Audit market data and feature coverage
+
+| Area | Automated coverage |
+| --- | --- |
+| Workspace shell and setup | Navigation, keyboard activation, saved watchlist, mobile and desktop widths, worker pause and failed resume |
+| India terminal and MCX | All module entry points, chart navigation, quote labels during simulated feed and outage, stale and unavailable commodity prices |
+| Paper portfolio | Missing-quote protection, rejection feedback, idempotent retry after a transient error, fill and close state |
+| Research | Signal scan failure and recovery, backtest request and results, replay with missing data and ordered candles |
+| Crypto | All three panels, chart interval changes, provider-response and simulation labels, paper worker decisions and holdings |
+| Data | Quote identity, timestamps, freshness, source labels, positive OHLC, volume, ordering, and independent candle comparison when a reference is provided |
+
+Run the data contract suite with npm run test:data. Its fixtures exercise the validators without making network requests.
+
+For a read-only deployment check, set APEX_DATA_BASE_URL to the HTTPS app URL, then run npm run test:data. The probe calls feed health, the canonical RELIANCE quote, and the raw five-minute RELIANCE candle endpoint. Source labels are provider-reported evidence. An unreachable endpoint or simulated response fails the requested deployment probe.
+
+To independently compare prices and volume, set APEX_REFERENCE_CANDLES to a JSON file exported from a separate source for the same symbol, five-minute interval and raw price adjustment. The object must contain symbol, interval, adjustment_mode, and candles. Each candle needs timestamp or time, open, high, low, close, volume, and source. Supply at least three completed candles shared with the sampled APEX window. The test reports how many matched.
+
+The browser suite opens all modules. It exercises the workflows listed above and does not verify every control, provider account, or hosted paper worker.

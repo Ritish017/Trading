@@ -157,13 +157,14 @@ export default function App({ accessRevision = 0, watchlist = "" }: { accessRevi
           setFeedStatus(data);
           setRestHealthy(true);
         } else {
-          setRestHealthy(false);
+          throw new Error('Feed status unavailable');
         }
       } catch {
         setRestHealthy(false);
         setFeedStatus((prev) => ({
           ...prev,
           status: 'DISCONNECTED',
+          mode: 'UNAVAILABLE',
           is_live: false,
         }));
       }

@@ -61,8 +61,15 @@ interface IndexTickerBarProps {
 }
 
 export const IndexTickerBar: React.FC<IndexTickerBarProps> = ({ indices = [], feedStatus, onSelectIndex, onOpenAudit }) => {
-  const isSimulated = feedStatus?.status === 'SIMULATED' || feedStatus?.mode === 'SIMULATED';
+  const isSimulated = feedStatus?.status === 'SIMULATED' || feedStatus?.mode === 'SIMULATED'
+    || (feedStatus?.status === 'CONNECTED' && ['MOCK', 'DEV_MOCK'].includes(feedStatus.active_provider));
   
+  const sourceLabel = isSimulated
+    ? 'SIMULATED MARKET DATA'
+    : feedStatus?.status === 'CONNECTED' && feedStatus.is_live === true
+      ? 'LIVE MARKET FEED'
+      : 'LIVE FEED UNAVAILABLE';
+
   // State for Worker Telemetry
   const [workerData, setWorkerData] = useState<WorkerTelemetry | null>(null);
   const [isWorkerModalOpen, setIsWorkerModalOpen] = useState<boolean>(false);
@@ -169,10 +176,10 @@ export const IndexTickerBar: React.FC<IndexTickerBarProps> = ({ indices = [], fe
 
       {/* Right Side: Stateful Worker Status & Safety Badges */}
       <div className="flex items-center space-x-3 shrink-0 ml-4">
-        {/* Safety Badge 1: Real Market Data */}
+        {/* Market data status */}
         <div className="hidden sm:flex items-center space-x-1 px-2 py-0.5 rounded-full bg-cyan-950/50 border border-cyan-500/30 text-cyan-300 font-mono text-[10px] font-semibold">
-          <Radio className="w-2.5 h-2.5 text-cyan-400 animate-pulse" />
-          <span>REAL MARKET DATA</span>
+          <Radio className="w-2.5 h-2.5 text-cyan-400" />
+          <span>{sourceLabel}</span>
         </div>
 
         {/* Safety Badge 2: Paper Trading */}

@@ -34,7 +34,7 @@ jobs:
       - if: matrix.workspace == 'crypto'
         run: npm test
   playwright:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -54,6 +54,8 @@ jobs:
       - run: |
           npm install --no-save --package-lock=false playwright@1.59.0
           npx --no-install playwright install --with-deps chromium
+      - name: Test market data contracts
+        run: npm run test:data
       - name: Test compiled workspaces with API fixtures
         run: npm run test:ui
       - name: Test the local paper API through the browser

@@ -1,7 +1,7 @@
 import React from 'react';
 import { MarketStatusCode, MarketProvenance } from '../types/marketQuote';
 import { getISTMarketSessionInfo, formatDataAge, getProvenanceBadge } from '../utils/marketStatus';
-import { Activity, Wifi, Database, Clock, Server, CheckCircle2 } from 'lucide-react';
+import { Activity, Wifi, Database, Clock, Server } from 'lucide-react';
 
 interface DataHealthBarProps {
   provider: MarketProvenance;
@@ -20,6 +20,7 @@ export const DataHealthBar: React.FC<DataHealthBarProps> = ({
   lastTickTimeMs,
   subscribedCount = 8,
 }) => {
+  const connectivity = wsConnected && restConnected ? 'SYSTEM OK' : wsConnected || restConnected ? 'DEGRADED' : 'FEED OFFLINE';
   const session = getISTMarketSessionInfo(lastTickTimeMs, provider === 'DEV_MOCK');
   const dataAgeMs = lastTickTimeMs ? Math.max(0, Date.now() - lastTickTimeMs) : 0;
   const dataAgeStr = formatDataAge(dataAgeMs);
@@ -79,8 +80,7 @@ export const DataHealthBar: React.FC<DataHealthBarProps> = ({
         </div>
 
         <div className="hidden lg:flex items-center space-x-1">
-          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-          <span className="text-stone-300 font-bold">SYSTEM OK</span>
+          <span className={connectivity === 'SYSTEM OK' ? 'text-emerald-400 font-bold' : 'text-amber-400 font-bold'}>{connectivity}</span>
         </div>
       </div>
     </footer>

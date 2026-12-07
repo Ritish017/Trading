@@ -494,12 +494,25 @@ class UpstoxRESTClient:
             "DAY": "day",
         }
         mapped_interval = upstox_supported_map.get(interval)
-        if mapped_interval and inst_key and to_date:
+        explicit_five_minute_range = interval == "5m" and bool(from_date and to_date)
+        if (mapped_interval or explicit_five_minute_range) and inst_key and to_date:
             try:
                 encoded_key = urllib.parse.quote(inst_key, safe="")
-                endpoint = f"/v2/historical-candle/{encoded_key}/{mapped_interval}/{to_date}/{from_date}"
-                res = await self._request("GET", endpoint)
-                raw_candles = res.get("data", {}).get("candles", [])
+                if explicit_five_minute_range:
+                    # Upstox limits sub-15-minute V3 history to one month per request.
+                    first = datetime.date.fromisoformat(from_date)
+                    last = datetime.date.fromisoformat(to_date)
+                    raw_candles = []
+                    while first <= last:
+                        end = min(first + datetime.timedelta(days=27), last)
+                        endpoint = f"/v3/historical-candle/{encoded_key}/minutes/5/{end}/{first}"
+                        response = await self._request("GET", endpoint)
+                        raw_candles.extend(response["data"]["candles"])
+                        first = end + datetime.timedelta(days=1)
+                else:
+                    endpoint = f"/v2/historical-candle/{encoded_key}/{mapped_interval}/{to_date}/{from_date}"
+                    res = await self._request("GET", endpoint)
+                    raw_candles = res.get("data", {}).get("candles", [])
                 if raw_candles:
                     normalized = []
                     for c in raw_candles:
@@ -526,11 +539,14 @@ class UpstoxRESTClient:
                             "price_domain": "RAW_EXCHANGE_PRICE",
                             "adjustment_status": "RAW_EXCHANGE_PRICE"
                         })
-                    normalized.reverse()
+                    normalized.sort(key=lambda candle: candle["timestamp"])
                     if normalized:
                         return normalized
             except Exception as e:
                 logger.info("[UPSTOX REST] Native candle query for %s failed/skipped: %s", symbol, e)
+
+        if explicit_five_minute_range:
+            return []
 
         if is_mcx_instrument(symbol):
             logger.warning("[UPSTOX REST] Historical candle fetch for MCX symbol %s failed; Yahoo fallback strictly prohibited.", symbol)

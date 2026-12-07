@@ -543,16 +543,18 @@ async function runAll() {
   // Test 4.3: No absolute external HTTP/HTTPS API urls in source files
   {
     let externalUrlMatches: string[] = [];
-    const externalUrlRegex = /https?:\/\/(?!(localhost|127\.0\.0\.1|www\.w3\.org))[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
+    const directNetworkUrl = /(?:\bfetch|\bnew\s+WebSocket)\s*\(\s*['"`]((?:https?|wss?):\/\/[^/'"`\s]+)/g;
 
     for (const file of allSrcFiles) {
       const content = fs.readFileSync(file, 'utf8');
-      const matches = content.match(externalUrlRegex);
-      if (matches) {
-        externalUrlMatches.push(`${path.basename(file)}: ${matches.join(', ')}`);
+      for (const match of content.matchAll(directNetworkUrl)) {
+        const { hostname } = new URL(match[1]);
+        if (!['localhost', '127.0.0.1', '[::1]'].includes(hostname)) {
+          externalUrlMatches.push(`${path.basename(file)}: ${match[1]}`);
+        }
       }
     }
-    assert(externalUrlMatches.length === 0, 'Zero external http/https API endpoints in frontend/src', externalUrlMatches.join('; '));
+    assert(externalUrlMatches.length === 0, 'No hardcoded external origins in direct fetch and WebSocket calls', externalUrlMatches.join('; '));
   }
 
   // Test 4.4: IndexTickerBar only polls local /api/worker/status

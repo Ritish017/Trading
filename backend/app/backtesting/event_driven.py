@@ -217,6 +217,7 @@ class EventDrivenBacktester:
 
         # Pending entry signal from candle T to execute at candle T+1
         pending_entry = False
+        exit_signal_index: Optional[int] = None
         pending_signal_regime = "UNAVAILABLE"
         pending_signal_confluence: Dict[str, Any] = {}
         pending_signal_evidence: List[Dict[str, Any]] = []
@@ -275,13 +276,17 @@ class EventDrivenBacktester:
                     hit_target = row['low'] <= target_p
                     hit_stop = row['high'] >= stop_p
 
-                is_exit_signal = bool(row[exit_signal_col]) if exit_signal_col in row else False
+                signal_exit_at_open = exit_signal_index is not None and np.isfinite(cur_open) and cur_open > 0
                 hit_max_hold = bars_in_trade >= max_hold
                 is_last_bar = i in (n_bars - 1, split_bar_idx - 1)
 
-                if hit_target or hit_stop or is_exit_signal or hit_max_hold or is_last_bar:
-                    # Conservative deterministic execution: if both target and stop touched on same bar, assume stop hit first
-                    if (is_bullish and cur_open <= stop_p) or (not is_bullish and cur_open >= stop_p):
+                if signal_exit_at_open or hit_target or hit_stop or hit_max_hold or is_last_bar:
+                    # A queued signal executes before this bar's intrabar prices are observed.
+                    if signal_exit_at_open:
+                        exit_p = cur_open
+                        exit_reason = "SIGNAL_INVAL"
+                    # If both target and stop are touched intrabar, assume the stop hit first.
+                    elif (is_bullish and cur_open <= stop_p) or (not is_bullish and cur_open >= stop_p):
                         exit_p = cur_open
                         exit_reason = "STOP_LOSS"
                     elif (is_bullish and cur_open >= target_p) or (not is_bullish and cur_open <= target_p):
@@ -293,9 +298,6 @@ class EventDrivenBacktester:
                     elif hit_target:
                         exit_p = target_p
                         exit_reason = "TARGET"
-                    elif is_exit_signal:
-                        exit_p = cur_price
-                        exit_reason = "SIGNAL_INVAL"
                     elif hit_max_hold:
                         exit_p = cur_price
                         exit_reason = "MAX_HOLD"
@@ -323,7 +325,10 @@ class EventDrivenBacktester:
                     capital += proceeds
                     in_position = False
 
-                    exit_ev = (rule_evidence_series[i] if rule_evidence_series and i < len(rule_evidence_series) else [])
+                    evidence_index = exit_signal_index if signal_exit_at_open else i
+                    exit_signal_index = None
+                    exit_ev = (rule_evidence_series[evidence_index]
+                               if rule_evidence_series and evidence_index < len(rule_evidence_series) else [])
 
                     trades.append(BacktestTradeEvidence(
                         trade_id=f"TRD_{strat_id}_{i}",
@@ -355,8 +360,11 @@ class EventDrivenBacktester:
                         is_in_sample=(entry_idx < split_bar_idx)
                     ))
 
-            # 3. Check for new Signal at Candle T Close (to trigger next bar)
-            if not in_position and not pending_entry:
+            # 3. Queue close-derived decisions for the next executable open.
+            if in_position:
+                if exit_signal_index is None and bool(row.get(exit_signal_col, False)):
+                    exit_signal_index = i
+            elif not pending_entry:
                 is_entry = bool(row[entry_signal_col]) if entry_signal_col in row else False
                 if is_entry:
                     pending_entry = True

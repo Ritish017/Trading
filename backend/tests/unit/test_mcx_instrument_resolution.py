@@ -26,7 +26,7 @@ import math
 import tempfile
 import datetime
 import pytest
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 
 from backend.app.market_data.mcx.models import (
     ContractTerm,
@@ -35,24 +35,17 @@ from backend.app.market_data.mcx.models import (
 )
 from backend.app.market_data.mcx.master_service import (
     MCXInstrumentMasterService,
-    mcx_master_service,
 )
 from backend.app.market_data.mcx.contract_resolver import (
     ActiveContractResolver,
-    active_contract_resolver,
     TARGET_COMMODITIES,
     IST,
 )
 from backend.app.market_data.mcx.registry_bridge import (
-    MCXRegistryBridge,
     sync_mcx_contracts,
 )
 from backend.app.market_data.instrument_registry import (
     UniversalInstrumentRegistry,
-    instrument_registry,
-    InstrumentDefinition,
-    Exchange,
-    AssetClass,
 )
 from backend.app.market.instruments import (
     get_instrument_key,
@@ -60,6 +53,53 @@ from backend.app.market.instruments import (
     register_instrument,
     INSTRUMENT_MAP,
 )
+
+
+# Fixed research snapshot. Contract IDs and specifications are fixture inputs.
+MCX_SNAPSHOT_MS = int(datetime.datetime(2026, 11, 16, tzinfo=IST).timestamp() * 1000)
+
+
+@pytest.fixture
+def snapshot_resolver(tmp_path):
+    specs = {
+        "GOLD": ("495213", 1, 100, "GRMS", 100),
+        "GOLDM": ("FIX-GOLDM", 100, 10, "GRMS", 100),
+        "SILVER": ("495214", 30, 30, "KGS", 100),
+        "SILVERM": ("FIX-SILVERM", 5, 5, "KGS", 100),
+        "CRUDEOIL": ("573422", 100, 100, "BBL", 100),
+        "NATURALGAS": ("574319", 1250, 1250, "mmBtu", 10),
+        "COPPER": ("578634", 2500, 2500, "KGS", 5),
+        "ALUMINIUM": ("FIX-ALUMINIUM", 5, 5000, "KGS", 5),
+    }
+    records = []
+    for code, config in TARGET_COMMODITIES.items():
+        token, lot, multiplier, unit, tick = specs.get(code, (f"FIX-{code}", 1, 1, "KGS", 5))
+        expiry = datetime.datetime(2026, 12, 4, 23, 59, tzinfo=IST)
+        records.append({
+            "segment": "MCX_FO",
+            "instrument_type": "FUT",
+            "instrument_key": f"MCX_FO|{token}",
+            "exchange_token": token,
+            "trading_symbol": f"{config['prefix']} 04 DEC 26",
+            "expiry": int(expiry.timestamp() * 1000),
+            "lot_size": lot,
+            "qty_multiplier": multiplier,
+            "price_quote_unit": unit,
+            "tick_size": tick,
+        })
+    cache_file = tmp_path / "mcx-master.json"
+    cache_file.write_text(json.dumps(records), encoding="utf-8")
+    return ActiveContractResolver(MCXInstrumentMasterService(cache_path=str(cache_file)))
+
+
+@pytest.fixture
+def snapshot_registry(snapshot_resolver):
+    registry = UniversalInstrumentRegistry()
+    with patch.dict(INSTRUMENT_MAP, clear=True):
+        resolutions = sync_mcx_contracts(
+            resolver=snapshot_resolver, registry=registry, as_of_ms=MCX_SNAPSHOT_MS,
+        )
+        yield registry, resolutions
 
 
 # ==============================================================================
@@ -277,10 +317,10 @@ class TestMCXMasterService:
             old_time = time.time() - (30 * 3600)
             os.utime(cache_file, (old_time, old_time))
 
-            service = MCXInstrumentMasterService(cache_path=cache_file, master_url="https://invalid.upstox.fake.url/MCX.json.gz")
+            service = MCXInstrumentMasterService(cache_path=cache_file)
 
-            # Should fall back to stale cache rather than failing
-            records = service.get_master_records_sync(force=True)
+            with patch("urllib.request.urlopen", side_effect=OSError("fixture download unavailable")):
+                records = service.get_master_records_sync(force=True)
             assert len(records) == 1
             assert records[0]["instrument_key"] == "MCX_FO|STALE_TEST"
 
@@ -311,9 +351,9 @@ class TestActiveContractResolver:
         assert ActiveContractResolver.normalize_commodity_code("NICKEL_MCX") == "NICKEL"
         assert ActiveContractResolver.normalize_commodity_code("UNKNOWN_XYZ") is None
 
-    def test_resolve_all_16_target_commodities_from_live_master(self):
+    def test_resolve_all_16_target_commodities_from_snapshot(self, snapshot_resolver):
         """Verify that all 16 commodities resolve successfully from master dataset."""
-        resolutions = active_contract_resolver.resolve_all_sync()
+        resolutions = snapshot_resolver.resolve_all_sync(as_of_ms=MCX_SNAPSHOT_MS)
         assert len(resolutions) == 16
 
         expected_codes = [
@@ -334,9 +374,9 @@ class TestActiveContractResolver:
             assert res.near_contract.tick_size_rupees > 0
             assert res.available_contracts_count >= 1
 
-    def test_commodity_specifications_table_accuracy(self):
+    def test_commodity_specifications_propagate_from_snapshot(self, snapshot_resolver):
         """Verify empirical specifications match Survey 1 §1.2."""
-        resolutions = active_contract_resolver.resolve_all_sync()
+        resolutions = snapshot_resolver.resolve_all_sync(as_of_ms=MCX_SNAPSHOT_MS)
 
         # Check Gold specs
         gold = resolutions["GOLD"].near_contract
@@ -490,14 +530,14 @@ class TestActiveContractResolver:
         assert res_10d.near_contract.is_in_rollover_window is False
 
     @pytest.mark.asyncio
-    async def test_async_resolution(self):
+    async def test_async_resolution(self, snapshot_resolver):
         """Verify async resolve_commodity and resolve_all work properly."""
-        res = await active_contract_resolver.resolve_commodity("GOLD")
+        res = await snapshot_resolver.resolve_commodity("GOLD", as_of_ms=MCX_SNAPSHOT_MS)
         assert res is not None
         assert res.commodity_code == "GOLD"
         assert res.near_contract.instrument_key == "MCX_FO|495213"
 
-        all_res = await active_contract_resolver.resolve_all()
+        all_res = await snapshot_resolver.resolve_all(as_of_ms=MCX_SNAPSHOT_MS)
         assert len(all_res) == 16
 
 
@@ -508,13 +548,12 @@ class TestActiveContractResolver:
 class TestRegistryBridge:
     """Verify bridging into UniversalInstrumentRegistry and INSTRUMENT_MAP."""
 
-    def test_sync_mcx_contracts_populates_registry(self):
-        # Run sync
-        resolutions = sync_mcx_contracts()
+    def test_sync_mcx_contracts_populates_registry(self, snapshot_registry):
+        registry, resolutions = snapshot_registry
         assert len(resolutions) == 16
 
         # Check that GOLD_MCX in registry has live instrument_key
-        gold_def = instrument_registry.get_by_id("GOLD_MCX")
+        gold_def = registry.get_by_id("GOLD_MCX")
         assert gold_def is not None
         assert gold_def.instrument_key == "MCX_FO|495213"
         assert gold_def.is_tradable is True
@@ -524,18 +563,18 @@ class TestRegistryBridge:
         assert gold_def.contract_multiplier == 100.0
 
         # Check CRUDEOIL_MCX
-        crude_def = instrument_registry.get_by_id("CRUDEOIL_MCX")
+        crude_def = registry.get_by_id("CRUDEOIL_MCX")
         assert crude_def is not None
         assert crude_def.instrument_key == "MCX_FO|573422"
         assert crude_def.is_tradable is True
 
         # Check Minis exist in registry
         for mini_id in ["GOLDM_MCX", "SILVERM_MCX", "CRUDEOILM_MCX", "NATGASMINI_MCX", "ALUMINI_MCX", "ZINCMINI_MCX", "LEADMINI_MCX"]:
-            m_def = instrument_registry.get_by_id(mini_id)
+            m_def = registry.get_by_id(mini_id)
             assert m_def is not None, f"Mini definition missing: {mini_id}"
             assert m_def.instrument_key.startswith("MCX_FO|")
 
-    def test_instruments_map_updated_with_mcx_tokens(self):
+    def test_instruments_map_updated_with_mcx_tokens(self, snapshot_registry):
         # Verify get_instrument_key resolves commodity names directly
         assert get_instrument_key("GOLD") == "MCX_FO|495213"
         assert get_instrument_key("GOLD_MCX") == "MCX_FO|495213"
@@ -565,9 +604,8 @@ class TestInstrumentsModule:
         assert get_instrument_key("NSE_EQ|INE002A01018") == "NSE_EQ|INE002A01018"
         assert get_instrument_key("BSE_EQ|500325") == "BSE_EQ|500325"
 
-    def test_get_symbol_from_key_for_mcx(self):
-        sym = get_symbol_from_key("MCX_FO|495213")
-        assert sym in ["GOLD", "GOLD_MCX", "GOLD FUT 04 DEC 26"]
+    def test_get_symbol_from_key_for_mcx(self, snapshot_registry):
+        assert get_symbol_from_key("MCX_FO|495213") == "GOLD"
 
     def test_register_instrument_helper(self):
         custom_key = "MCX_FO|999888"

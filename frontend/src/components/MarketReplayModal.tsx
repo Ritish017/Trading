@@ -1,5 +1,27 @@
 import React, { useState, useEffect } from 'react';
-import { RotateCcw, Play, Pause, FastForward, CheckCircle, X } from 'lucide-react';
+import { RotateCcw, Play, Pause, X } from 'lucide-react';
+
+interface ReplayCandle {
+  time: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  source?: string;
+}
+
+function parseCandle(row: unknown): ReplayCandle[] {
+  if (!row || typeof row !== 'object') return [];
+  const { timestamp, time, open, high, low, close, source } = row as Record<string, unknown>;
+  const rawTime = timestamp ?? time;
+  const milliseconds = typeof rawTime === 'number'
+    ? rawTime * (rawTime < 100_000_000_000 ? 1000 : 1)
+    : typeof rawTime === 'string' ? Date.parse(rawTime) : NaN;
+  if (!Number.isFinite(milliseconds) || ![open, high, low, close].every((value) =>
+    typeof value === 'number' && Number.isFinite(value) && value > 0)) return [];
+  return [{ time: milliseconds, open: open as number, high: high as number,
+    low: low as number, close: close as number, source: typeof source === 'string' ? source : undefined }];
+}
 
 interface MarketReplayModalProps {
   isOpen: boolean;
@@ -13,25 +35,54 @@ export const MarketReplayModal: React.FC<MarketReplayModalProps> = ({
   symbol,
 }) => {
   const [isPlaying, setIsPlaying] = useState(false);
-  const [replaySpeed, setReplaySpeed] = useState<number>(1);
-  const [currentIndex, setCurrentIndex] = useState(10);
-  const [totalCandles, setTotalCandles] = useState(60);
+  const [replaySpeed, setReplaySpeed] = useState(1);
+  const [visibleCount, setVisibleCount] = useState(0);
+  const [candles, setCandles] = useState<ReplayCandle[]>([]);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'unavailable'>('loading');
 
   useEffect(() => {
-    let timer: any;
-    if (isPlaying) {
-      timer = setInterval(() => {
-        setCurrentIndex((prev) => {
-          if (prev >= totalCandles - 1) {
-            setIsPlaying(false);
-            return prev;
-          }
-          return prev + 1;
+    if (!isOpen) return;
+    const controller = new AbortController();
+    setCandles([]);
+    setVisibleCount(0);
+    setIsPlaying(false);
+    setStatus('loading');
+
+    async function loadCandles() {
+      try {
+        const response = await fetch('/api/market/candles/' + encodeURIComponent(symbol) + '?interval=5m&count=60', {
+          signal: controller.signal,
         });
-      }, 1000 / replaySpeed);
+        if (!response.ok) throw new Error('Historical data unavailable');
+        const data = await response.json();
+        const rows: ReplayCandle[] = Array.isArray(data.candles)
+          ? data.candles.flatMap(parseCandle)
+          : [];
+        const unique = [...new Map(rows.map((candle) => [candle.time, candle])).values()]
+          .sort((a, b) => a.time - b.time);
+        if (controller.signal.aborted) return;
+        setCandles(unique);
+        setStatus(unique.length ? 'ready' : 'unavailable');
+      } catch {
+        if (!controller.signal.aborted) setStatus('unavailable');
+      }
     }
-    return () => clearInterval(timer);
-  }, [isPlaying, replaySpeed, totalCandles]);
+
+    void loadCandles();
+    return () => controller.abort();
+  }, [isOpen, symbol]);
+
+  useEffect(() => {
+    if (!isOpen || !isPlaying) return;
+    if (visibleCount >= candles.length) {
+      setIsPlaying(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setVisibleCount(visibleCount + 1), 1000 / replaySpeed);
+    return () => window.clearTimeout(timer);
+  }, [isOpen, isPlaying, replaySpeed, visibleCount, candles.length]);
+
+  const candle = candles[visibleCount - 1];
 
   if (!isOpen) return null;
 
@@ -46,7 +97,7 @@ export const MarketReplayModal: React.FC<MarketReplayModalProps> = ({
               <p className="text-xs text-stone-400 font-mono">Replay historical market candles without look-ahead bias</p>
             </div>
           </div>
-          <button onClick={onClose} className="text-stone-400 hover:text-stone-100 transition-colors">
+          <button aria-label="Close market replay" onClick={onClose} className="text-stone-400 hover:text-stone-100 transition-colors">
             <X className="w-6 h-6" />
           </button>
         </div>
@@ -54,21 +105,25 @@ export const MarketReplayModal: React.FC<MarketReplayModalProps> = ({
         <div className="bg-[#0f1015] p-4 rounded-xl border border-stone-800 space-y-3 font-mono">
           <div className="flex justify-between text-xs text-stone-400">
             <span>Symbol: <strong className="text-amber-400">{symbol}</strong></span>
-            <span>Progress: {currentIndex} / {totalCandles} Candles</span>
+            {status === 'ready' && <span>Progress: {visibleCount} / {candles.length} Candles</span>}
           </div>
-
-          <div className="w-full bg-stone-800 h-2 rounded-full overflow-hidden">
-            <div
-              className="bg-amber-500 h-full transition-all duration-300"
-              style={{ width: `${(currentIndex / totalCandles) * 100}%` }}
-            />
-          </div>
+          {status === 'loading' && <p role="status">Loading historical candles.</p>}
+          {status === 'unavailable' && <p role="status">Historical candles are unavailable for this symbol.</p>}
+          {candle && <div className="space-y-1 text-xs text-stone-200">
+            <p>{new Date(candle.time).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST</p>
+            <p>Open {candle.open} · High {candle.high} · Low {candle.low} · Close {candle.close}</p>
+            {candle.source && <p>Source: {candle.source}</p>}
+          </div>}
         </div>
 
         <div className="flex items-center justify-center space-x-4">
           <button
-            onClick={() => setIsPlaying(!isPlaying)}
-            className="flex items-center space-x-2 bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold px-6 py-2.5 rounded-lg transition-colors font-mono text-sm"
+            disabled={status !== 'ready'}
+            onClick={() => {
+              if (visibleCount >= candles.length) setVisibleCount(0);
+              setIsPlaying(!isPlaying);
+            }}
+            className="flex items-center space-x-2 bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold px-6 py-2.5 rounded-lg transition-colors font-mono text-sm disabled:opacity-50"
           >
             {isPlaying ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5" />}
             <span>{isPlaying ? 'Pause Replay' : 'Start Replay'}</span>

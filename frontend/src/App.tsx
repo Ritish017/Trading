@@ -1023,10 +1023,10 @@ export default function App({ accessRevision = 0, watchlist = "" }: { accessRevi
         <PaperTradingModal
           isOpen={isPaperModalOpen}
           onClose={() => setIsPaperModalOpen(false)}
-          selectedStock={selectedStock}
-          paperBalance={paperBalance}
+          stock={selectedStock}
+          availableBalance={paperBalance}
           positions={paperPositions}
-          onPlaceOrder={handlePlacePaperOrder}
+          onPlacePaperOrder={handlePlacePaperOrder}
           onClosePosition={handleClosePaperPosition}
         />
       )}

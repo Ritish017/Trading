@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { NSEStock, PaperPosition } from '../types/indianMarket';
 import { X, ShoppingCart, DollarSign, ArrowUpRight, ArrowDownRight, Layers, Trash2 } from 'lucide-react';
 
@@ -34,15 +34,35 @@ export const PaperTradingModal: React.FC<PaperTradingModalProps> = ({
   const [side, setSide] = useState<'BUY' | 'SELL'>('BUY');
   const [quantity, setQuantity] = useState<number>(100);
 
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const quantityId = useId();
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!isOpen || !dialog) return;
+    dialog.showModal();
+    return () => { if (dialog.open) dialog.close(); };
+  }, [isOpen]);
+
+  function closeTicket() {
+    dialogRef.current?.close();
+    onClose();
+  }
+
   if (!isOpen) return null;
 
-  const totalOrderValue = quantity * stock.price;
+  const price = stock.price;
+  const hasPrice = typeof price === 'number' && Number.isFinite(price) && price > 0;
+  const totalOrderValue = hasPrice ? quantity * price : null;
   // Intraday MIS requires 20% margin (5x leverage), CNC requires 100% margin
-  const requiredMargin = productType === 'MIS (Intraday)' ? totalOrderValue * 0.20 : totalOrderValue;
+  const marginRate = productType === 'MIS (Intraday)' ? 0.20 : 1;
+  const requiredMargin = totalOrderValue === null ? null : totalOrderValue * marginRate;
+  const canSubmit = Number.isInteger(quantity) && quantity > 0 && quantity <= 50000
+    && requiredMargin !== null && requiredMargin <= availableBalance;
 
   const handleSubmitOrder = (e: React.FormEvent) => {
     e.preventDefault();
-    if (quantity <= 0 || requiredMargin > availableBalance) return;
+    if (!canSubmit) return;
 
     onPlacePaperOrder({
       symbol: stock.symbol,
@@ -50,14 +70,19 @@ export const PaperTradingModal: React.FC<PaperTradingModalProps> = ({
       productType,
       side,
       quantity,
-      price: stock.price,
+      price,
       targetPrice: undefined,
       stopLoss: undefined,
     });
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md select-none animate-fade-in">
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={titleId}
+      onCancel={(event) => { event.preventDefault(); closeTicket(); }}
+      className="m-auto w-[calc(100%-2rem)] max-w-2xl rounded-2xl bg-transparent p-0 backdrop:bg-black/80 backdrop:backdrop-blur-md"
+    >
       <div className="bg-[#1c1e27] border border-stone-800 rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-2xl p-6 text-stone-100 space-y-5">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-stone-800 pb-4">
@@ -66,12 +91,13 @@ export const PaperTradingModal: React.FC<PaperTradingModalProps> = ({
               <ShoppingCart className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-lg font-black text-white">NSE Paper Order Terminal</h3>
+              <h3 id={titleId} className="text-lg font-black text-white">NSE Paper Order Terminal</h3>
               <p className="text-xs text-stone-400">Simulated Equity Order Execution for Indian Markets</p>
             </div>
           </div>
           <button
-            onClick={onClose}
+            aria-label="Close paper order"
+            onClick={closeTicket}
             className="p-1.5 rounded-xl bg-[#14151b] text-stone-400 hover:text-white border border-stone-800 cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -85,7 +111,7 @@ export const PaperTradingModal: React.FC<PaperTradingModalProps> = ({
             <div className="text-[10px] text-stone-400">{stock.sector}</div>
           </div>
           <div className="text-right">
-            <div className="font-extrabold text-amber-400">₹{stock.price.toFixed(2)}</div>
+            <div className="font-extrabold text-amber-400">{hasPrice ? '₹' + price.toFixed(2) : 'Quote unavailable'}</div>
             <div className="text-[10px] text-stone-400">Available Capital: ₹{availableBalance.toLocaleString(undefined, { maximumFractionDigits: 2 })}</div>
           </div>
         </div>
@@ -144,10 +170,11 @@ export const PaperTradingModal: React.FC<PaperTradingModalProps> = ({
 
           {/* Quantity Selector */}
           <div>
-            <label className="text-xs font-bold text-stone-300 block mb-1 font-mono">
+            <label htmlFor={quantityId} className="text-xs font-bold text-stone-300 block mb-1 font-mono">
               Order Quantity (Shares):
             </label>
             <input
+              id={quantityId}
               type="number"
               min="1"
               max="50000"
@@ -161,22 +188,22 @@ export const PaperTradingModal: React.FC<PaperTradingModalProps> = ({
           <div className="bg-[#14151b] p-3 rounded-xl border border-stone-800 space-y-1 text-xs font-mono">
             <div className="flex justify-between">
               <span className="text-stone-400">Total Order Value:</span>
-              <span className="font-bold text-white">₹{totalOrderValue.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
+              <span className="font-bold text-white">{totalOrderValue === null ? '—' : '₹' + totalOrderValue.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-stone-400">Required Margin ({productType}):</span>
-              <span className="font-extrabold text-amber-400">₹{requiredMargin.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
+              <span className="font-extrabold text-amber-400">{requiredMargin === null ? '—' : '₹' + requiredMargin.toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
             </div>
           </div>
 
           <button
             type="submit"
-            disabled={requiredMargin > availableBalance}
+            disabled={!canSubmit}
             className={`w-full py-3 rounded-xl font-black text-xs uppercase tracking-wider text-stone-950 transition-all cursor-pointer shadow-lg ${
               side === 'BUY'
                 ? 'bg-emerald-400 hover:bg-emerald-300 shadow-emerald-500/20'
                 : 'bg-rose-400 hover:bg-rose-300 shadow-rose-500/20'
-            } ${requiredMargin > availableBalance ? 'opacity-50 cursor-not-allowed' : ''}`}
+            } ${!canSubmit ? 'opacity-50 cursor-not-allowed' : ''}`}
           >
             Execute {side} Order ({quantity} Shares)
           </button>
@@ -214,6 +241,6 @@ export const PaperTradingModal: React.FC<PaperTradingModalProps> = ({
           </div>
         )}
       </div>
-    </div>
+    </dialog>
   );
 };

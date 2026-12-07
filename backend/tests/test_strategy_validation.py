@@ -105,6 +105,39 @@ def test_next_bar_entry_execution():
             assert t["exit_index"] >= t["entry_index"]
 
 
+@pytest.mark.parametrize("direction", ["BULLISH", "BEARISH"])
+def test_close_signal_exits_at_next_open_with_signal_evidence(direction):
+    candles = pd.DataFrame({
+        "open": [100.0] * 20,
+        "high": [101.0] * 20,
+        "low": [99.0] * 20,
+        "close": [100.0] * 20,
+        "buy_signal": [i == 2 for i in range(20)],
+        "sell_signal": [i == 4 for i in range(20)],
+    })
+    candles.loc[4, "close"] = 100.8
+    candles.loc[5, ["open", "high", "low", "close"]] = [97.0, 98.0, 96.0, 97.0]
+    evidence = [[{"bar": i}] for i in range(len(candles))]
+    hypothesis = StrategyHypothesis(
+        strategy_id="timing-fixture",
+        direction=direction,
+        stop_atr_multiple=10,
+        target_atr_multiple=10,
+        slippage_pct=0,
+        brokerage_per_trade=0,
+    )
+
+    result = EventDrivenBacktester().run_backtest(candles, hypothesis=hypothesis, rule_evidence_series=evidence)
+
+    assert len(result["trades"]) == 1
+    trade = result["trades"][0]
+    assert trade["entry_index"] == 3
+    assert trade["exit_index"] == 5
+    assert trade["exit_price"] == 97
+    assert trade["exit_reason"] == "SIGNAL_INVAL"
+    assert trade["exit_rule_evidence"] == evidence[4]
+
+
 # ---------------------------------------------------------------------------
 # Test 3: Friction & Cost Calculations (Gross vs Net Separation)
 # ---------------------------------------------------------------------------
@@ -317,3 +350,32 @@ def test_all_20_strategies_backtest_execution():
         assert res["status"] == "SUCCESS"
         assert "totalReturnPct" in res
         assert "walk_forward" in res
+
+
+@pytest.mark.asyncio
+async def test_backtest_route_applies_selected_strategy_and_date_range(monkeypatch):
+    from backend.app.main import BacktestRequest, market_data_service, run_backtest
+
+    captured = {}
+    start = pd.Timestamp.now(tz="Asia/Kolkata").normalize()
+    bars = generate_synthetic_backtest_candles(n=25)
+    for index, bar in enumerate(bars):
+        timestamp = int((start + pd.Timedelta(hours=9, minutes=15 + index * 5)).timestamp())
+        bar.update(timestamp=timestamp, time=timestamp)
+
+    async def fixture_history(symbol, interval, count, **dates):
+        captured.update(symbol=symbol, interval=interval, count=count, **dates)
+        return bars
+
+    monkeypatch.setattr(market_data_service, "get_candles", fixture_history)
+    result = await run_backtest(BacktestRequest(
+        symbol="RELIANCE.NS", strategy_id="ORB_BREAKOUT", lookback_days=42, initialCapital=100000,
+    ))
+    assert result["status"] == "SUCCESS"
+    assert result["strategy_id"] == "ORB_BREAKOUT"
+    assert result["initialCapital"] == 100000
+    assert captured == {
+        "symbol": "RELIANCE.NS", "interval": "5m", "count": 42 * 75,
+        "from_date": (start - pd.Timedelta(days=41)).date().isoformat(),
+        "to_date": start.date().isoformat(),
+    }

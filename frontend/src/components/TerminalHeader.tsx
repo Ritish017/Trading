@@ -107,7 +107,7 @@ export const TerminalHeader: React.FC<TerminalHeaderProps> = ({
       </div>
 
       {/* Right Action Buttons */}
-      <div className="flex items-center space-x-2 sm:space-x-3">
+      <div className="flex max-w-full flex-wrap items-center gap-2 sm:gap-3">
         {/* Gemini AI Intelligence Desk Button */}
         <button
           onClick={onOpenAIIntelligence}

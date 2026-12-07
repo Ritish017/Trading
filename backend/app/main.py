@@ -12,7 +12,7 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException, Quer
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 import pandas as pd
 
 from backend.app.config import settings
@@ -26,8 +26,6 @@ from backend.app.quant_engine.indicators import (
 )
 from backend.app.quant_engine.regime import classify_market_regime
 from backend.app.quant_engine.options import calculate_pcr, calculate_max_pain, classify_oi_pattern
-from backend.app.strategy_engine.dsl import StrategyHypothesis
-from backend.app.backtesting.event_driven import EventDrivenBacktester
 from backend.app.paper_trading.engine import PaperTradingEngine, PaperOrderRequest
 from backend.app.paper_trading.ledger import close_durable_position, paper_account, place_durable_order, persist_tick_exits
 from backend.app.journal.analytics import compute_journal_statistics
@@ -1623,26 +1621,62 @@ async def get_journal_analytics(entries: List[Dict[str, Any]]):
 # --- Backtest API ---
 class BacktestRequest(BaseModel):
     symbol: str
-    candles: Optional[List[Dict[str, Any]]] = []
-    initialCapital: Optional[float] = 1000000.0
+    candles: Optional[List[Dict[str, Any]]] = None
+    initialCapital: Optional[float] = Field(default=1000000.0, gt=0, allow_inf_nan=False)
+    strategy_id: str = "VWAP_MOMENTUM"
+    lookback_days: Optional[int] = Field(default=None, ge=1, le=60)
+
+
+def _backtest_candle_time(candle: Dict[str, Any]):
+    value = candle.get("timestamp", candle.get("time"))
+    if isinstance(value, (int, float)):
+        unit = "ms" if abs(value) >= 100_000_000_000 else "s"
+        return pd.to_datetime(value, unit=unit, utc=True, errors="coerce")
+    return pd.to_datetime(value, utc=True, errors="coerce") if value is not None else pd.NaT
+
 
 @app.post("/api/backtest/run")
 async def run_backtest(req: BacktestRequest):
+    timeframe = "5m"
+    hypothesis, error = strategy_validation_engine.build_hypothesis_from_strategy(
+        req.strategy_id, req.symbol, timeframe, initial_capital=req.initialCapital or 1000000.0,
+    )
+    if hypothesis is None:
+        raise HTTPException(status_code=422, detail=error)
+
     candles = req.candles
+    first_day = None
     if not candles:
-        # Load historical candles from market data service
-        candles = await market_data_service.get_candles(req.symbol, "5m", 100)
-    
-    if not candles or len(candles) < 15:
-        raise HTTPException(status_code=400, detail=f"Insufficient candle history available for {req.symbol} to execute backtest.")
+        if req.lookback_days is None:
+            candles = await market_data_service.get_candles(req.symbol, timeframe, 100)
+        else:
+            today = pd.Timestamp.now(tz="Asia/Kolkata").normalize()
+            first_day = today - pd.Timedelta(days=req.lookback_days - 1)
+            candles = await market_data_service.get_candles(
+                req.symbol, timeframe, req.lookback_days * 75,
+                from_date=first_day.date().isoformat(), to_date=today.date().isoformat(),
+            )
+    if candles and req.lookback_days is not None:
+        dated = [(_backtest_candle_time(candle), candle) for candle in candles]
+        if any(pd.isna(timestamp) for timestamp, _ in dated):
+            raise HTTPException(status_code=422, detail="The lookback requires timestamped candles.")
+        dated.sort(key=lambda entry: entry[0])
+        latest_day = dated[-1][0].tz_convert("Asia/Kolkata").normalize()
+        cutoff = first_day if first_day is not None else latest_day - pd.Timedelta(days=req.lookback_days - 1)
+        candles = [candle for timestamp, candle in dated if timestamp >= cutoff]
 
-    df = pd.DataFrame(candles)
-    hypothesis = StrategyHypothesis()
-    evaluated_df = hypothesis.evaluate_signals(df)
+    minimum = max(15, STRATEGY_REGISTRY[req.strategy_id].min_candles)
+    if not candles or len(candles) < minimum:
+        raise HTTPException(status_code=400, detail=f"Insufficient candle history for {req.symbol}. This strategy requires {minimum} candles.")
 
-    backtester = EventDrivenBacktester(initial_capital=req.initialCapital or 1000000.0)
-    results = backtester.run_backtest(evaluated_df)
-    return results
+    result = strategy_validation_engine.validate_strategy(
+        candles=candles, strategy_id=req.strategy_id, symbol=req.symbol,
+        timeframe=timeframe, hypothesis=hypothesis,
+    )
+    if result.get("status") == "ERROR":
+        raise HTTPException(status_code=422, detail=result["message"])
+    return result
+
 
 # --- Strategy Lab API ---
 

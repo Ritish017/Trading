@@ -176,7 +176,7 @@ export default function App(): React.ReactElement {
   const currentChange = currentTicker ? currentTicker.change24h : 0;
 
   return (
-    <div className="h-screen bg-bg-void text-text-primary flex flex-col font-sans select-none overflow-hidden">
+    <div className="h-[100dvh] bg-bg-void text-text-primary flex flex-col font-sans select-none overflow-hidden">
       {/* Top Ticker Tape Bar */}
       <div className="shrink-0">
         <TickerTape
@@ -188,8 +188,8 @@ export default function App(): React.ReactElement {
       </div>
 
       {/* Main Terminal Header Navigation */}
-      <nav className="h-11 shrink-0 bg-bg-card/80 backdrop-blur border-b border-border-card px-4 flex items-center justify-between">
-        <div className="flex items-center space-x-6">
+      <nav className="shrink-0 bg-bg-card/80 backdrop-blur border-b border-border-card px-4 py-2 lg:h-11 lg:py-0">
+        <div className="flex flex-wrap items-center gap-2 lg:gap-6">
           <div className="flex items-center space-x-2.5">
             <div className="w-7 h-7 rounded bg-accent-cyan/10 border border-accent-cyan/30 flex items-center justify-center text-accent-cyan glow-cyan">
               <Cpu className="w-3.5 h-3.5" />
@@ -205,9 +205,10 @@ export default function App(): React.ReactElement {
           </div>
 
           {/* Navigation Tabs */}
-          <div className="flex items-center space-x-1 bg-bg-void p-0.5 rounded border border-border-card text-xs">
+          <div className="flex flex-wrap items-center gap-1 bg-bg-void p-0.5 rounded border border-border-card text-xs">
             <button
               onClick={() => setActiveTab('terminal')}
+              aria-pressed={activeTab === 'terminal'}
               className={`px-3 py-1 rounded transition text-[11px] ${
                 activeTab === 'terminal'
                   ? 'bg-bg-surface text-accent-cyan font-semibold border border-accent-cyan/20'
@@ -218,6 +219,7 @@ export default function App(): React.ReactElement {
             </button>
             <button
               onClick={() => setActiveTab('indicators')}
+              aria-pressed={activeTab === 'indicators'}
               className={`px-3 py-1 rounded transition text-[11px] ${
                 activeTab === 'indicators'
                   ? 'bg-bg-surface text-accent-cyan font-semibold border border-accent-cyan/20'
@@ -228,6 +230,7 @@ export default function App(): React.ReactElement {
             </button>
             <button
               onClick={() => setActiveTab('council')}
+              aria-pressed={activeTab === 'council'}
               className={`px-3 py-1 rounded transition text-[11px] ${
                 activeTab === 'council'
                   ? 'bg-bg-surface text-accent-amber font-semibold border border-accent-amber/20'
@@ -239,22 +242,15 @@ export default function App(): React.ReactElement {
           </div>
         </div>
 
-        {/* Global System Telemetry Info */}
-        <div className="flex items-center space-x-3 text-[10px] font-mono">
-          <div className="text-right">
-            <div className="text-text-primary font-bold">{activeSymbol}</div>
-            <div className="text-bull-green">100% MATH ENGINE VERIFIED</div>
-          </div>
-        </div>
       </nav>
 
       {/* Main Workspace Body */}
       {activeTab === 'terminal' && (
-        <main className="flex-1 min-h-0 p-2.5 grid grid-cols-12 gap-2.5 overflow-hidden">
+        <main className="flex-1 min-h-0 p-2.5 grid grid-cols-12 gap-2.5 overflow-y-auto lg:overflow-hidden">
           {/* Left Column: Watchlist & Multi-Chain Summary */}
-          <section className="col-span-12 lg:col-span-2 flex flex-col min-h-0 overflow-hidden">
+          <section className="col-span-12 lg:col-span-2 flex flex-col min-h-[14rem] lg:min-h-0 overflow-hidden">
             <div className="bg-bg-card border border-border-card rounded p-2.5 flex-1 flex flex-col min-h-0 overflow-hidden">
-              <div className="flex items-center justify-between pb-2 border-b border-border-card mb-2 shrink-0">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border-card mb-2 shrink-0">
                 <span className="text-xs font-bold tracking-wider text-text-primary flex items-center space-x-1.5">
                   <Layers className="w-3.5 h-3.5 text-accent-cyan" />
                   <span>WATCHLIST</span>
@@ -305,7 +301,7 @@ export default function App(): React.ReactElement {
 
           {/* Center Column: Interactive Charting Canvas + Indicators Ribbon */}
           <section className="col-span-12 lg:col-span-7 flex flex-col space-y-2.5 min-h-0 overflow-hidden">
-            <div className="bg-bg-card border border-border-card rounded flex flex-col flex-1 min-h-0 p-2.5 overflow-hidden">
+            <div className="bg-bg-card border border-border-card rounded flex flex-col flex-1 min-h-[26rem] lg:min-h-0 p-2.5 overflow-hidden">
               {/* Chart Header Bar */}
               <div className="flex items-center justify-between pb-2 border-b border-border-card mb-2 shrink-0">
                 <div className="flex items-center space-x-2">
@@ -365,7 +361,7 @@ export default function App(): React.ReactElement {
               </div>
 
               {/* Verified Mathematical Indicators Ribbon */}
-              <div className="grid grid-cols-4 gap-2 mb-2 text-xs font-mono shrink-0">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-2 text-xs font-mono shrink-0">
                 <div className="bg-bg-surface/50 p-1.5 rounded border border-border-card/60">
                   <div className="text-[10px] text-text-muted">RSI (14 RMA)</div>
                   <div className="text-sm font-bold text-accent-cyan tabular-nums">
@@ -424,7 +420,7 @@ export default function App(): React.ReactElement {
             </div>
 
             {/* Bottom Row: DEX Liquidity Pools & Arbitrage Matrix Split */}
-            <div className="h-56 shrink-0 grid grid-cols-1 md:grid-cols-2 gap-2.5 min-h-0">
+            <div className="shrink-0 grid grid-cols-1 auto-rows-[14rem] md:grid-cols-2 gap-2.5">
               <PoolsPanel
                 pools={pools}
                 selectedChain={activeChain}
@@ -474,13 +470,8 @@ export default function App(): React.ReactElement {
                   <span>MATHEMATICAL INDICATOR ENGINE INSPECTOR</span>
                 </h2>
                 <p className="text-xs text-text-muted mt-1">
-                  100% Verified algorithmic parity with Welles Wilder's original specifications and TradingView pinescript oracles.
+                  Indicator values are calculated from the current candle series.
                 </p>
-              </div>
-              <div className="text-right">
-                <span className="text-[11px] bg-bull-green/10 text-bull-green border border-bull-green/30 px-2 py-0.5 rounded font-bold">
-                  21/21 SUITE TESTS PASSING
-                </span>
               </div>
             </div>
 

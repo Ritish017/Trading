@@ -355,7 +355,10 @@ class MarketDataService:
         symbol: str,
         interval: str = "5m",
         count: int = 60,
-        mode: PriceAdjustmentMode = PriceAdjustmentMode.CORPORATE_ACTION_ADJUSTED_PRICE
+        mode: PriceAdjustmentMode = PriceAdjustmentMode.CORPORATE_ACTION_ADJUSTED_PRICE,
+        *,
+        from_date: Optional[str] = None,
+        to_date: Optional[str] = None,
     ) -> List[Dict[str, Any]]:
         if self._is_commodity_symbol(symbol):
             # Route to UniversalMarketDataFeed. Zero mock fallback for commodities.
@@ -366,9 +369,11 @@ class MarketDataService:
             return candles[-count:] if count and len(candles) > count else candles
 
         cache_key = f"{symbol}:{interval}:{mode.value}:{self.active_provider.provider_name}"
-        raw_candles = await self.active_provider.get_historical_candles(symbol, interval, count=count)
+        date_range = {"from_date": from_date, "to_date": to_date} if from_date or to_date else {}
+        raw_candles = await self.active_provider.get_historical_candles(symbol, interval, count=count, **date_range)
         adjusted_candles = corporate_action_adjuster.adjust_candle_series(raw_candles, symbol, mode=mode)
-        self._candle_cache[cache_key] = adjusted_candles
+        if not date_range:
+            self._candle_cache[cache_key] = adjusted_candles
         return adjusted_candles
 
     async def get_commodity_technicals(

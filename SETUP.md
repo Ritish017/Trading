@@ -45,3 +45,20 @@ If npm cannot download dependencies, use the backend-only option from a normal W
 ```
 
 If Windows reports `WinError 10013`, run the launcher from Windows PowerShell or File Explorer. It checks loopback access before starting services. If a port is occupied, close the previous APEX session and retry. Use `--no-browser` to start the services without opening a tab.
+
+
+## Run the Playwright checks
+
+From the repository root, build both workspaces and run the fixture-backed browser suite.
+
+```powershell
+npm ci --prefix frontend
+npm ci --prefix crypto
+npm run build --prefix frontend
+npm run build --prefix crypto
+npm install --no-save --package-lock=false playwright@1.59.0
+npx --no-install playwright install chromium
+npm run test:ui
+```
+
+The fixture suite runs without a backend. To include the local API scenario, start the paper demo in a separate terminal, then set `$env:APEX_E2E_BASE_URL = 'http://127.0.0.1:5174'` before running `npm run test:ui`. The CI workflow runs the fixture suite before starting the local demo.

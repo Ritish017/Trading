@@ -46,7 +46,7 @@ export const TradingTerminalPage: React.FC<TradingTerminalPageProps> = ({
   return (
     <div className="flex-1 p-3 grid grid-cols-1 md:grid-cols-12 gap-3 min-h-0">
       {/* Left Sidebar: NSE Watchlist */}
-      <div className="md:col-span-3 h-[calc(100vh-175px)] flex flex-col min-h-0">
+      <div className="md:col-span-3 min-w-0 h-[calc(100vh-175px)] flex flex-col min-h-0">
         <NSEWatchlist
           stocks={stocks}
           selectedStock={selectedStock}
@@ -60,7 +60,7 @@ export const TradingTerminalPage: React.FC<TradingTerminalPageProps> = ({
       </div>
 
       {/* Main Center Area: Full-Height Interactive Chart & Quick Trade Bar */}
-      <div className="md:col-span-9 flex flex-col space-y-3 h-[calc(100vh-175px)] overflow-y-auto custom-scrollbar pr-0.5">
+      <div className="md:col-span-9 min-w-0 flex flex-col space-y-3 h-[calc(100vh-175px)] overflow-y-auto custom-scrollbar pr-0.5">
         <div className="flex-1 min-h-[500px]">
           <IndianCandleChart
             symbol={selectedStock?.symbol}

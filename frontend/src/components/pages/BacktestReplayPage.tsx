@@ -13,7 +13,7 @@ export const BacktestReplayPage: React.FC<BacktestReplayPageProps> = ({
   selectedSymbol,
   onOpenReplayModal,
 }) => {
-  const [strategyType, setStrategyType] = useState('VWAP_EMA_MOMENTUM');
+  const [strategyType, setStrategyType] = useState('VWAP_MOMENTUM');
   const [capital, setCapital] = useState(1000000);
   const [lookbackDays, setLookbackDays] = useState(30);
   const [isRunning, setIsRunning] = useState(false);
@@ -27,7 +27,8 @@ export const BacktestReplayPage: React.FC<BacktestReplayPageProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           symbol: selectedSymbol,
-          candles: [], // triggers backend historical loader
+          strategy_id: strategyType,
+          lookback_days: lookbackDays,
           initialCapital: capital,
         }),
       });
@@ -38,7 +39,7 @@ export const BacktestReplayPage: React.FC<BacktestReplayPageProps> = ({
         const err = await res.json().catch(() => ({}));
         setResults({
           error: true,
-          message: err.detail || 'Insufficient historical data or market feed offline for backtesting this instrument.'
+          message: typeof err.detail === 'string' ? err.detail : 'Insufficient historical data or market feed offline for backtesting this instrument.'
         });
       }
     } catch (e: any) {
@@ -61,12 +62,12 @@ export const BacktestReplayPage: React.FC<BacktestReplayPageProps> = ({
           </div>
           <div>
             <div className="flex items-center space-x-2">
-              <span className="font-extrabold text-sm text-white font-mono uppercase">Tick-by-Tick Market Replay Mode</span>
+              <span className="font-extrabold text-sm text-white font-mono uppercase">Candle-by-Candle Market Replay</span>
               <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-sky-500/20 text-sky-300 border border-sky-500/30">
                 HISTORICAL SIMULATOR
               </span>
             </div>
-            <p className="text-xs text-stone-400">Step through any past NSE trading session candle-by-candle with simulated order execution.</p>
+            <p className="text-xs text-stone-400">Play the latest available five-minute candles for the selected instrument.</p>
           </div>
         </div>
 
@@ -106,10 +107,10 @@ export const BacktestReplayPage: React.FC<BacktestReplayPageProps> = ({
                 onChange={(e) => setStrategyType(e.target.value)}
                 className="w-full bg-[#14151b] border border-stone-800 rounded-xl px-3 py-2 text-stone-200 font-medium focus:outline-none focus:border-amber-500"
               >
-                <option value="VWAP_EMA_MOMENTUM">VWAP Breakout + EMA 20/50 Pullback</option>
-                <option value="RSI_BOLLINGER_REVERSAL">RSI Mean Reversion + Bollinger Band Squeeze</option>
-                <option value="DERIVATIVE_OI_EXPANSION">Futures Long Buildup + Put Writing Surge</option>
-                <option value="ORB_OPENING_RANGE">15-Minute Opening Range Breakout (ORB)</option>
+                <option value="VWAP_MOMENTUM">VWAP Momentum</option>
+                <option value="RSI_OVERSOLD_REVERSAL">RSI Oversold Reversal</option>
+                <option value="BOLLINGER_MEAN_REVERSION">Bollinger Mean Reversion</option>
+                <option value="ORB_BREAKOUT">Opening Range Breakout (ORB)</option>
               </select>
             </div>
 
@@ -128,6 +129,8 @@ export const BacktestReplayPage: React.FC<BacktestReplayPageProps> = ({
               <input
                 type="number"
                 value={lookbackDays}
+                min={1}
+                max={60}
                 onChange={(e) => setLookbackDays(Number(e.target.value))}
                 className="w-full bg-[#14151b] border border-stone-800 rounded-xl px-3 py-2 text-stone-200"
               />
@@ -136,7 +139,7 @@ export const BacktestReplayPage: React.FC<BacktestReplayPageProps> = ({
 
           <button
             onClick={handleRunBacktest}
-            disabled={isRunning}
+            disabled={isRunning || !Number.isInteger(lookbackDays) || lookbackDays < 1 || lookbackDays > 60 || !Number.isFinite(capital) || capital <= 0}
             className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-black font-mono text-xs shadow-lg shadow-amber-500/20 cursor-pointer transition-all active:scale-95 disabled:opacity-50 mt-auto"
           >
             {isRunning ? 'Running Quantitative Engine...' : 'Execute Event-Driven Backtest'}
@@ -194,7 +197,7 @@ export const BacktestReplayPage: React.FC<BacktestReplayPageProps> = ({
                 <div className="p-3 bg-[#14151b] rounded-xl border border-stone-800">
                   <span className="text-[10px] text-stone-400">Walk Forward:</span>
                   <span className={`font-bold ml-2 ${results.walk_forward_status === 'PASS' ? 'text-emerald-400' : 'text-amber-400'}`}>
-                    {results.walk_forward_status || 'PASS'}
+                    {results.walk_forward_status || 'Unavailable'}
                   </span>
                 </div>
               </div>

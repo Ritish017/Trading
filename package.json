@@ -2,6 +2,7 @@
   "name": "apex-trading-lab",
   "private": true,
   "scripts": {
+    "test:ui": "node --test frontend/tests/test_workspace_playwright.mjs",
     "build": "cd frontend && npm install && npm run build"
   }
 }

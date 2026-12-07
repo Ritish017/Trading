@@ -9,7 +9,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install -r backend/requirements.txt pytest pytest-asyncio
-      - run: python -m pytest -q backend/tests/test_paper_reliability.py backend/tests/test_quant_correctness.py backend/tests/test_unified_paper_order.py backend/tests/test_database_persistence.py backend/tests/test_circuit_breaker.py backend/tests/test_corporate_action_integrity.py backend/tests/test_routing_canonical.py backend/tests/test_lifespans_hardening.py backend/tests/unit/test_universal_market_data.py
+      - run: python -m pytest -q backend/tests/test_paper_reliability.py backend/tests/test_quant_correctness.py backend/tests/test_strategy_validation.py backend/tests/test_unified_paper_order.py backend/tests/test_database_persistence.py backend/tests/test_circuit_breaker.py backend/tests/test_corporate_action_integrity.py backend/tests/test_routing_canonical.py backend/tests/test_lifespans_hardening.py backend/tests/unit/test_universal_market_data.py backend/tests/unit/test_mcx_instrument_resolution.py
   frontend:
     runs-on: ubuntu-latest
     strategy:
@@ -26,6 +26,51 @@ jobs:
           cache: npm
           cache-dependency-path: ${{ matrix.workspace }}/package-lock.json
       - run: npm ci
+      - if: matrix.workspace == 'frontend'
+        run: |
+          npm run lint
+          npx --no-install tsx tests/test_frontend_invariants.ts
       - run: npm run build
       - if: matrix.workspace == 'crypto'
         run: npm test
+  playwright:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r backend/requirements.txt
+      - run: |
+          npm ci --prefix frontend
+          npm ci --prefix crypto
+          npm run build --prefix frontend
+          npm run build --prefix crypto
+      - run: node frontend/tests/test_workspace_dom.mjs
+      - run: |
+          npm install --no-save --package-lock=false playwright@1.59.0
+          npx --no-install playwright install --with-deps chromium
+      - name: Test compiled workspaces with API fixtures
+        run: npm run test:ui
+      - name: Test the local paper API through the browser
+        shell: bash
+        run: |
+          python -u scripts/run_local_paper.py --no-browser > "$RUNNER_TEMP/apex-paper.log" 2>&1 &
+          demo_pid=$!
+          trap 'kill "$demo_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..120}; do
+            if curl --silent --fail http://127.0.0.1:5174/health/ready > /dev/null; then
+              break
+            fi
+            if ! kill -0 "$demo_pid" 2>/dev/null; then
+              sed '/Demo account key for Trading Setup/d' "$RUNNER_TEMP/apex-paper.log"
+              exit 1
+            fi
+            sleep 1
+          done
+          curl --silent --show-error --fail http://127.0.0.1:5174/health/ready > /dev/null
+          APEX_E2E_BASE_URL=http://127.0.0.1:5174 node --test --test-name-pattern="browser reaches real local FastAPI" frontend/tests/test_workspace_playwright.mjs

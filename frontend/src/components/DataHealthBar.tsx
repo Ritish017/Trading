@@ -21,7 +21,18 @@ export const DataHealthBar: React.FC<DataHealthBarProps> = ({
   subscribedCount = 8,
 }) => {
   const connectivity = wsConnected && restConnected ? 'SYSTEM OK' : wsConnected || restConnected ? 'DEGRADED' : 'FEED OFFLINE';
-  const session = getISTMarketSessionInfo(lastTickTimeMs, provider === 'DEV_MOCK');
+  const isSimulated = status === 'SIMULATED' || ['DEV_MOCK', 'MOCK'].includes(String(provider).toUpperCase());
+  const session = status === 'DISCONNECTED' || (!wsConnected && !restConnected)
+    ? {
+        status: 'DISCONNECTED',
+        description: 'Market Data Feed Offline',
+        badgeText: 'DATA DISCONNECTED',
+        badgeBg: 'bg-rose-500/10',
+        badgeTextColor: 'text-rose-400',
+        badgeBorder: 'border-rose-500/30',
+        isSessionActive: false,
+      }
+    : getISTMarketSessionInfo(lastTickTimeMs, isSimulated);
   const dataAgeMs = lastTickTimeMs ? Math.max(0, Date.now() - lastTickTimeMs) : 0;
   const dataAgeStr = formatDataAge(dataAgeMs);
   const provBadge = getProvenanceBadge(provider as MarketProvenance);

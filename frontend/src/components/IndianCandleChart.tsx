@@ -155,8 +155,9 @@ export const IndianCandleChart: React.FC<IndianCandleChartProps> = ({
   );
 
   const isMarketClosed = marketStatus === 'MARKET_CLOSED';
+  const isUnavailable = provenanceStatus === 'UNAVAILABLE' || provenanceStatus === 'DISCONNECTED' || marketStatus === 'UNAVAILABLE';
   const isSimulated = provenanceStatus === 'DEV_MOCK' || providerName === 'MOCK';
-  const isLiveAuthentic = provenanceStatus === 'AUTHENTIC_LIVE' && !isMarketClosed;
+  const isLiveAuthentic = provenanceStatus === 'AUTHENTIC_LIVE' && !isMarketClosed && !isUnavailable;
 
   const activeVolNumber = activeCandle?.volume ?? (activeCandle?.volumeLakhs ? activeCandle.volumeLakhs * 100000 : 5000);
   const activeVolFormatted = activeVolNumber >= 100000 
@@ -177,7 +178,9 @@ export const IndianCandleChart: React.FC<IndianCandleChartProps> = ({
               <span className="font-black text-white text-base font-mono tracking-wide">{sym}</span>
               <span className="text-xs text-stone-400 font-medium hidden sm:inline">{stName}</span>
               <span className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold border ${
-                isMarketClosed
+                isUnavailable
+                  ? 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+                  : isMarketClosed
                   ? 'bg-stone-800 text-stone-400 border-stone-700'
                   : isSimulated
                   ? 'bg-cyan-500/15 text-cyan-400 border-cyan-500/30'
@@ -185,7 +188,7 @@ export const IndianCandleChart: React.FC<IndianCandleChartProps> = ({
                   ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
                   : 'bg-amber-500/15 text-amber-400 border-amber-500/30'
               }`}>
-                {isMarketClosed ? 'MARKET CLOSED' : (isSimulated ? 'SIMULATED • DEV MOCK' : (isLiveAuthentic ? 'NSE LIVE' : 'FEED: RECENT'))}
+                {isUnavailable ? 'FEED UNAVAILABLE' : isMarketClosed ? 'MARKET CLOSED' : (isSimulated ? 'SIMULATED • DEV MOCK' : (isLiveAuthentic ? 'NSE LIVE' : 'STALE FEED'))}
               </span>
             </div>
             <div className="flex items-center space-x-2 font-mono text-sm">

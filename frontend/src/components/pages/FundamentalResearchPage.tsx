@@ -182,6 +182,8 @@ export const FundamentalResearchPage: React.FC<FundamentalResearchPageProps> = (
       if (profRes.ok) {
         const profJson = await profRes.json();
         setProfile(profJson.profile || null);
+      } else {
+        throw new Error(`Fundamental profile unavailable (HTTP ${profRes.status})`);
       }
 
       // 2. Statements
@@ -223,6 +225,7 @@ export const FundamentalResearchPage: React.FC<FundamentalResearchPageProps> = (
 
   const runSimulation = useCallback(async (factorId = 'PROFITABILITY_ROE') => {
     setIsLoading(true);
+    setError(null);
     try {
       const res = await fetch('/api/fundamentals/portfolio-research', {
         method: 'POST',
@@ -232,9 +235,11 @@ export const FundamentalResearchPage: React.FC<FundamentalResearchPageProps> = (
       if (res.ok) {
         const data = await res.json();
         setSimResult(data.simulation_result || null);
+      } else {
+        setError(`Factor portfolio simulation unavailable (HTTP ${res.status})`);
       }
-    } catch (e) {
-      // ignore
+    } catch (e: any) {
+      setError(e?.message || 'Network error running factor simulation');
     } finally {
       setIsLoading(false);
     }
@@ -268,6 +273,9 @@ export const FundamentalResearchPage: React.FC<FundamentalResearchPageProps> = (
       if (res.ok) {
         const data = await res.json();
         setCopilotMessages(prev => [...prev, { role: 'assistant', text: data.reply || 'No response.' }]);
+      } else {
+        const err = await res.json().catch(() => ({}));
+        setCopilotMessages(prev => [...prev, { role: 'assistant', text: `Copilot error: ${err.detail || 'HTTP ' + res.status}` }]);
       }
     } catch (e: any) {
       setCopilotMessages(prev => [...prev, { role: 'assistant', text: `Copilot error: ${e.message}` }]);
@@ -357,6 +365,13 @@ export const FundamentalResearchPage: React.FC<FundamentalResearchPageProps> = (
           </div>
         </div>
       </div>
+
+      {error && !isLoading && (
+        <div role="alert" className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-300 text-xs flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
 
       {isLoading && (
         <div className="p-12 bg-[#12131b] border border-stone-800 rounded-2xl flex flex-col items-center justify-center text-stone-400 space-y-3">

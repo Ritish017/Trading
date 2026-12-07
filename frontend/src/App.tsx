@@ -895,9 +895,17 @@ export default function App({ accessRevision = 0, watchlist = "" }: { accessRevi
           onTimeframeChange={setTimeframe}
           onQuickBuy={() => setIsPaperModalOpen(true)}
           onQuickSell={() => setIsPaperModalOpen(true)}
-          provenanceStatus={feedStatus?.status === 'CONNECTED' && feedStatus?.is_live ? 'AUTHENTIC_LIVE' : (feedStatus?.status === 'SIMULATED' ? 'DEV_MOCK' : 'STALE')}
+          provenanceStatus={
+            !restHealthy || feedStatus?.status === 'DISCONNECTED'
+              ? 'UNAVAILABLE'
+              : feedStatus?.status === 'SIMULATED' || feedStatus?.mode === 'SIMULATED' || ['MOCK', 'DEV_MOCK'].includes(feedStatus?.active_provider || '')
+              ? 'DEV_MOCK'
+              : feedStatus?.status === 'CONNECTED' && feedStatus?.is_live
+              ? 'AUTHENTIC_LIVE'
+              : 'STALE'
+          }
           providerName={feedStatus?.active_provider || 'UPSTOX'}
-          marketStatus={feedStatus?.mode || 'LIVE'}
+          marketStatus={!restHealthy || feedStatus?.status === 'DISCONNECTED' ? 'UNAVAILABLE' : (feedStatus?.mode || 'LIVE')}
         />
       )}
 
@@ -1003,7 +1011,13 @@ export default function App({ accessRevision = 0, watchlist = "" }: { accessRevi
       {/* Data Health & Latency Bottom Status Bar */}
       <DataHealthBar
         provider={(feedStatus.active_provider as MarketProvenance) || 'UPSTOX'}
-        status={feedStatus.status === 'SIMULATED' ? 'SIMULATED' : 'LIVE'}
+        status={
+          !restHealthy || feedStatus.status === 'DISCONNECTED'
+            ? 'DISCONNECTED'
+            : feedStatus.status === 'SIMULATED' || feedStatus.mode === 'SIMULATED' || ['MOCK', 'DEV_MOCK'].includes(feedStatus.active_provider)
+            ? 'SIMULATED'
+            : 'LIVE'
+        }
         wsConnected={wsConnected}
         restConnected={restHealthy}
         lastTickTimeMs={lastTickTimeMs}

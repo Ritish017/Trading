@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { PaperPosition, NSEStock } from '../../types/indianMarket';
+import { getAuthHeaders } from '../../utils/auth';
 import {
   Briefcase, TrendingUp, TrendingDown, DollarSign, PlusCircle,
   ArrowUpRight, ArrowDownRight, Flame, Shield, Sparkles, Send,
@@ -35,6 +36,7 @@ export const PortfolioPage: React.FC<PortfolioPageProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'POSITIONS' | 'LIFECYCLE' | 'AUDIT'>('POSITIONS');
   const [candidates, setCandidates] = useState<ResearchCandidateData[]>([]);
+  const [lifecycleError, setLifecycleError] = useState<string | null>(null);
   const [selectedPosForAudit, setSelectedPosForAudit] = useState<PaperPosition | null>(null);
 
   // Copilot State
@@ -50,13 +52,16 @@ export const PortfolioPage: React.FC<PortfolioPageProps> = ({
 
   const loadCandidates = async () => {
     try {
-      const res = await fetch('/api/paper/lifecycle/candidates');
+      const res = await fetch('/api/paper/lifecycle/candidates', { headers: getAuthHeaders() });
       if (res.ok) {
         const data = await res.json();
         setCandidates(data.candidates || []);
+        setLifecycleError(null);
+      } else {
+        setLifecycleError(`Failed to load research candidates (HTTP ${res.status}).`);
       }
-    } catch (e) {
-      // ignore
+    } catch (e: any) {
+      setLifecycleError(e?.message || 'Network error loading research candidates.');
     }
   };
 
@@ -65,17 +70,21 @@ export const PortfolioPage: React.FC<PortfolioPageProps> = ({
   }, []);
 
   const handlePromoteCandidate = async (candidateId: string, newState: string) => {
+    setLifecycleError(null);
     try {
       const res = await fetch('/api/paper/lifecycle/transition', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ candidate_id: candidateId, new_state: newState, reason: 'User Promotion' }),
       });
       if (res.ok) {
         await loadCandidates();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        setLifecycleError(err.detail || `Promotion failed (HTTP ${res.status}). Check account access.`);
       }
-    } catch (e) {
-      // ignore
+    } catch (e: any) {
+      setLifecycleError(e?.message || 'Network error promoting research candidate.');
     }
   };
 
@@ -93,7 +102,7 @@ export const PortfolioPage: React.FC<PortfolioPageProps> = ({
       const endpoint = isSkeptic ? '/api/paper/challenge' : '/api/paper/copilot';
       const res = await fetch(endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           symbol: targetPos ? targetPos.symbol : 'RELIANCE.NS',
           user_message: textToSend,
@@ -120,6 +129,9 @@ export const PortfolioPage: React.FC<PortfolioPageProps> = ({
       if (res.ok) {
         const data = await res.json();
         setCopilotMessages(prev => [...prev, { role: 'assistant', text: data.reply || 'No response.' }]);
+      } else {
+        const err = await res.json().catch(() => ({}));
+        setCopilotMessages(prev => [...prev, { role: 'assistant', text: `Copilot error: ${err.detail || 'HTTP ' + res.status}` }]);
       }
     } catch (e: any) {
       setCopilotMessages(prev => [...prev, { role: 'assistant', text: `Copilot error: ${e.message}` }]);
@@ -306,6 +318,12 @@ export const PortfolioPage: React.FC<PortfolioPageProps> = ({
                   <Layers className="w-4 h-4 text-amber-400" /> Research Lifecycle Promotion Ledger
                 </span>
               </div>
+
+              {lifecycleError && (
+                <div role="alert" className="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs">
+                  {lifecycleError}
+                </div>
+              )}
 
               <div className="space-y-2">
                 {candidates.map((cand) => (

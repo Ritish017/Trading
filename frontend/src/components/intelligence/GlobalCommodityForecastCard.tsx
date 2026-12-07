@@ -272,7 +272,14 @@ export const GlobalCommodityForecastCard: React.FC = () => {
         {FEATURED_COMMODITIES.map((c) => (
           <button
             key={c.id}
-            onClick={() => setSelectedInst(c.id)}
+            onClick={() => {
+              if (c.id !== selectedInst) {
+                setForecast(null);
+                setLiveQuote(null);
+                setSelectedInst(c.id);
+              }
+            }}
+            aria-pressed={selectedInst === c.id}
             className={`flex items-center space-x-1.5 px-2.5 py-1 rounded-xl text-xs whitespace-nowrap transition border cursor-pointer ${
               selectedInst === c.id
                 ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 font-bold shadow-sm'
@@ -292,8 +299,8 @@ export const GlobalCommodityForecastCard: React.FC = () => {
         </div>
       )}
 
-      {error && !isLoading && !forecast && (
-        <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+      {error && !isLoading && (
+        <div role="alert" className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div className="flex items-center space-x-2 text-amber-300 text-xs">
             <AlertCircle className="w-4 h-4 flex-shrink-0 text-amber-400" />
             <span>{error}</span>
@@ -362,7 +369,7 @@ export const GlobalCommodityForecastCard: React.FC = () => {
                       : 'bg-stone-800 text-stone-400 border border-stone-700'
                   }`}>
                     <Radio className={`w-2.5 h-2.5 ${displayStatus === 'LIVE' ? 'animate-pulse text-emerald-400' : ''}`} />
-                    MCX {displayStatus}
+                    {forecast.exchange || 'EXCHANGE'} {displayStatus}
                   </span>
                 )}
               </div>

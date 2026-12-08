@@ -1,5 +1,5 @@
 {
-  "buildCommand": "cd frontend && npm install && npm run build",
+  "buildCommand": "npm run build:production",
   "outputDirectory": "frontend/dist",
   "functions": {
     "api/*.py": {
@@ -21,7 +21,11 @@
       "destination": "/api/index.py"
     },
     {
-      "source": "/((?!api|health).*)",
+      "source": "/crypto/",
+      "destination": "/crypto/index.html"
+    },
+    {
+      "source": "/((?!api|health|crypto/).*)",
       "destination": "/index.html"
     }
   ]

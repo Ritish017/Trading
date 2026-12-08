@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Window } from '../../crypto/node_modules/happy-dom/lib/index.js';
+import { briefingFixture } from './briefing_fixture.mjs';
 
 const window = new Window({
   url: 'http://localhost:5174/#setup',
@@ -12,6 +13,7 @@ const { document } = window;
 const requests = [];
 let backtestPayload;
 let failControlWrite = false;
+let failBriefing = true;
 const controls = { configured: true, all: false, india: false, crypto: false };
 const assertStep = async (label, check) => {
   for (let n = 0; n < 80; n++) {
@@ -23,6 +25,9 @@ const assertStep = async (label, check) => {
 window.fetch = async (url, options = {}) => {
   const pathname = new URL(url, window.location.origin).pathname;
   requests.push({ pathname, method: options.method || 'GET' });
+  if (pathname === '/api/market-briefing' && !failBriefing) {
+    return new Response(JSON.stringify(briefingFixture(new URL(url, window.location.origin).searchParams.has('as_of'))));
+  }
   if (pathname === '/api/paper/automation') {
     if (options.method === 'POST') {
       const data = JSON.parse(options.body);
@@ -66,7 +71,7 @@ async function loadBundle(target, dist) {
   const html = await readFile(new URL('index.html', folder), 'utf8');
   const script = html.match(/<script[^>]+src="([^"]+\.js)"/)?.[1];
   assert(script, 'Build is missing its JavaScript entry point');
-  target.eval(await readFile(new URL(script.replace(/^\//, ''), folder), 'utf8'));
+  target.eval(await readFile(new URL(script.replace(/^\/(?:crypto\/)?/, ''), folder), 'utf8'));
 }
 
 try {
@@ -75,6 +80,16 @@ try {
   await loadBundle(window, process.argv[2] ?? 'frontend/dist');
   await assertStep('Setup renders with saved watchlist', () => document.querySelector('h1')?.textContent === 'Trading Setup' && [...document.querySelectorAll('input')].some((input) => input.value === 'BTC/USDT'));
   await assertStep('Automation read renders Crypto pause button', () => queryButton(/^Crypto.*Pause$/));
+  window.location.hash = '#today';
+  window.dispatchEvent(new window.Event('hashchange'));
+  await assertStep('Today surfaces a failed briefing request', () => sees('Briefing unavailable.'));
+  failBriefing = false;
+  clickButton(/^Try again$/);
+  await assertStep('Today recovers and labels stale and missing inputs', () => sees('Stale observation') && sees('Completed prices unavailable'));
+  await assertStep('Today shows attributable news and graded outcomes', () => sees('Corrected announcement') && sees('Absolute error 6 USD'));
+  window.location.hash = '#setup';
+  window.dispatchEvent(new window.Event('hashchange'));
+  await assertStep('Setup automation is available after viewing Today', () => queryButton(/^Crypto.*Pause$/));
   queryButton(/^Crypto.*Pause$/).click();
   await assertStep('Paper pause acknowledged with resume action', () => queryButton(/^Crypto.*Resume$/) && document.body.textContent.includes('Worker control saved.'));
   assert(requests.some((request) => request.pathname === '/api/paper/automation' && request.method === 'POST'));

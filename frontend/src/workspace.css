@@ -20,3 +20,21 @@
 .apex-commodity th, .apex-commodity td { padding:6px 12px 6px 0; white-space:nowrap; }
 
 .apex-automation-actions { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+
+.apex-brief { max-width:1180px; margin:auto; padding:clamp(16px, 4vw, 44px); color:#e1ebf6; }
+.apex-brief h1 { font-size:2rem; font-weight:700; margin-bottom:8px; }
+.apex-brief h2 { font-size:1.15rem; font-weight:700; margin:0 0 8px; }
+.apex-brief p, .apex-brief li { margin-bottom:8px; line-height:1.55; }
+.apex-brief section { margin-top:24px; padding-top:16px; border-top:1px solid #38495d; }
+.apex-brief-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap:12px; }
+.apex-brief-card { min-width:0; padding:16px; border:1px solid #38495d; border-radius:10px; background:#101927; }
+.apex-brief-price { font-size:1.5rem; font-variant-numeric:tabular-nums; font-weight:650; }
+.apex-brief-controls { display:flex; flex-wrap:wrap; align-items:end; gap:10px; margin:12px 0; }
+.apex-brief-controls label { display:grid; gap:4px; max-width:100%; }
+.apex-brief-controls label:has([type=checkbox]) { display:flex; align-items:center; padding:8px 0; }
+.apex-brief input, .apex-brief button { min-width:0; padding:7px 10px; border:1px solid #506882; border-radius:6px; background:#15263b; color-scheme:dark; }
+.apex-brief button, .apex-brief summary { cursor:pointer; }
+.apex-brief a { color:#8ddcca; text-decoration:underline; }
+.apex-brief :focus-visible { outline:2px solid #8ddcca; outline-offset:2px; }
+.apex-brief table { table-layout:fixed; width:100%; margin:8px 0; text-align:left; }
+.apex-brief td, .apex-brief th { padding:4px; border-bottom:1px solid #38495d; overflow-wrap:anywhere; vertical-align:top; }

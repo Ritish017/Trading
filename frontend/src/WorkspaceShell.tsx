@@ -3,11 +3,12 @@ import IndiaTrading from './App';
 import CommodityMonitor from './CommodityMonitor';
 import CryptoPaperStatus from './CryptoPaperStatus';
 import PaperAutomationControls from './PaperAutomationControls';
+import MarketBriefing from './MarketBriefing';
 import { setApiAuthToken } from './utils/auth';
 import './workspace.css';
 
-const tabs = ['India Trading', 'Crypto', 'Trading Setup'] as const;
-const paths = ['india', 'crypto', 'setup'];
+const tabs = ['Today', 'India Trading', 'Crypto', 'Trading Setup'] as const;
+const paths = ['today', 'india', 'crypto', 'setup'];
 const fields = [
   ['indiaWatchlist', 'India watchlist', 'NIFTY, RELIANCE, GOLD'],
   ['cryptoWatchlist', 'Crypto watchlist', 'BTC/USDT, ETH/USDT'],
@@ -62,18 +63,19 @@ export default function WorkspaceShell() {
         {tabs.map((tab, index) => <a key={tab} href={`#${paths[index]}`}
           aria-current={selected === index ? 'page' : undefined}>{tab}</a>)}
       </nav>
-      {visited.has(0) && <section hidden={selected !== 0}>
+      {selected === 0 && <MarketBriefing />}
+      {visited.has(1) && <section hidden={selected !== 1}>
         <details className="apex-commodity-details" onToggle={(event) => setCommoditiesOpen(event.currentTarget.open)}>
           <summary>MCX commodity monitor</summary>
-          {commoditiesOpen && selected === 0 && <CommodityMonitor />}
+          {commoditiesOpen && selected === 1 && <CommodityMonitor />}
         </details>
         <IndiaTrading accessRevision={accessRevision} watchlist={savedWatchlists.indiaWatchlist} />
       </section>}
-      {visited.has(1) && <section hidden={selected !== 1}>
-        {selected === 1 && <CryptoPaperStatus />}
+      {visited.has(2) && <section hidden={selected !== 2}>
+        {selected === 2 && <CryptoPaperStatus />}
         <iframe className="apex-crypto-frame" src={cryptoUrl.href} title="APEX Crypto workspace" />
       </section>}
-      {selected === 2 && <main className="apex-setup">
+      {selected === 3 && <main className="apex-setup">
         <h1>Trading Setup</h1>
         <p>Preferences are saved in this browser. Worker configuration controls automated paper orders.</p>
         <form onSubmit={(event) => {

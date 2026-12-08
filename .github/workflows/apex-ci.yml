@@ -9,7 +9,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install -r backend/requirements.txt pytest pytest-asyncio
-      - run: python -m pytest -q backend/tests/test_paper_reliability.py backend/tests/test_quant_correctness.py backend/tests/test_strategy_validation.py backend/tests/test_unified_paper_order.py backend/tests/test_database_persistence.py backend/tests/test_circuit_breaker.py backend/tests/test_corporate_action_integrity.py backend/tests/test_routing_canonical.py backend/tests/test_lifespans_hardening.py backend/tests/unit/test_universal_market_data.py backend/tests/unit/test_mcx_instrument_resolution.py
+      - run: python -m pytest -q backend/tests/test_market_briefing.py backend/tests/test_paper_reliability.py backend/tests/test_quant_correctness.py backend/tests/test_strategy_validation.py backend/tests/test_unified_paper_order.py backend/tests/test_database_persistence.py backend/tests/test_circuit_breaker.py backend/tests/test_corporate_action_integrity.py backend/tests/test_routing_canonical.py backend/tests/test_lifespans_hardening.py backend/tests/unit/test_universal_market_data.py backend/tests/unit/test_mcx_instrument_resolution.py
   frontend:
     runs-on: ubuntu-latest
     strategy:
@@ -48,9 +48,8 @@ jobs:
       - run: |
           npm ci --prefix frontend
           npm ci --prefix crypto
-          npm run build --prefix frontend
-          npm run build --prefix crypto
-      - run: node frontend/tests/test_workspace_dom.mjs
+          npm run build
+      - run: node frontend/tests/test_workspace_dom.mjs frontend/dist frontend/dist/crypto
       - run: |
           npm install --no-save --package-lock=false playwright@1.59.0
           npx --no-install playwright install --with-deps chromium
@@ -58,6 +57,8 @@ jobs:
         run: npm run test:data
       - name: Test compiled workspaces with API fixtures
         run: npm run test:ui
+        env:
+          APEX_CRYPTO_DIST: frontend/dist/crypto
       - name: Test the local paper API through the browser
         shell: bash
         run: |

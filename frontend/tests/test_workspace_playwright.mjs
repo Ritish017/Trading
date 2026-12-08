@@ -4,6 +4,7 @@ import { basename, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { after, before, test } from 'node:test';
 import { assertCandles } from './market_data_assertions.mjs';
+import { briefingFixture } from './briefing_fixture.mjs';
 
 const modulePath = process.env.APEX_PLAYWRIGHT_MODULE;
 const { chromium, devices } = modulePath
@@ -30,8 +31,9 @@ async function serveBuild(route, pathname) {
     const dist = pathname === '/' ? indiaDist : cryptoDist;
     return route.fulfill({ path: resolve(dist, 'index.html'), contentType: 'text/html' });
   }
-  if (pathname.startsWith('/assets/')) {
-    for (const dist of [indiaDist, cryptoDist]) {
+  if (pathname.startsWith('/assets/') || pathname.startsWith('/crypto/assets/')) {
+    const builds = pathname.startsWith('/crypto/assets/') ? [cryptoDist] : [indiaDist, cryptoDist];
+    for (const dist of builds) {
       const path = resolve(dist, 'assets', basename(pathname));
       try {
         await access(path);
@@ -60,6 +62,9 @@ async function withPage(run, options = {}) {
       return route.fulfill({ json: state.cryptoCandles, headers: { 'Access-Control-Allow-Origin': origin } });
     }
     if (url.origin !== origin) return route.fulfill({ status: 503, body: '' });
+    if (url.pathname === '/api/market-briefing' && !state.failBriefing) {
+      return route.fulfill({ json: briefingFixture(url.searchParams.has('as_of')) });
+    }
     if (url.pathname === '/api/paper/automation') {
       if (request.headers()['x-api-key'] !== demoKey) return route.fulfill({ status: 401, json: {} });
       if (request.method() === 'POST') {
@@ -130,6 +135,36 @@ async function withPage(run, options = {}) {
 async function saveDemoKey(page) {
   await page.getByLabel('APEX account key').fill(demoKey);
   await page.getByRole('button', { name: 'Save or clear key' }).click();
+}
+
+for (const [viewport, options] of [['desktop', {}], ['mobile', devices['iPhone 13']]]) {
+  test(`Today shows evidence, revisions and recovery on ${viewport}`, async () => {
+    await withPage(async (page, state) => {
+      state.failBriefing = true;
+      await page.goto(origin + '/');
+      await page.getByRole('alert').getByText('Briefing unavailable.').waitFor();
+      state.failBriefing = false;
+      await page.getByRole('button', { name: 'Try again' }).click();
+      await page.getByText('Stale observation', { exact: false }).waitFor();
+      await page.getByText('Completed prices unavailable.', { exact: true }).waitFor();
+      await page.getByText('Source and calculation', { exact: true }).click();
+      await page.getByRole('table').getByText('204 INR').waitFor();
+      await page.getByRole('link', { name: 'Corrected announcement' }).waitFor();
+      await page.getByText('Absolute error 6 USD', { exact: false }).waitFor();
+      const search = page.getByRole('searchbox');
+      await search.fill('unknown');
+      await page.getByText('No matching imported listings.').waitFor();
+      await search.fill('niftybees');
+      await page.getByRole('checkbox', { name: 'ETFs only' }).check();
+      await page.getByText('NIFTYBEES', { exact: true }).waitFor();
+      await page.getByLabel('Replay time', { exact: false }).fill('2025-01-07T12:00');
+      await page.getByRole('button', { name: 'Show replay' }).click();
+      await page.getByRole('link', { name: 'Original announcement' }).waitFor();
+      await page.getByText('Pending', { exact: false }).waitFor();
+      const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+      assert(fits, 'Today should not overflow the viewport');
+    }, options);
+  });
 }
 
 test('desktop workspace navigation saves and reloads preferences through the UI', async () => {
@@ -456,6 +491,12 @@ test('browser reaches real local FastAPI readiness and simulated feed through Vi
       assert.equal(candles.length, 5);
       assert.ok(assertCandles(candles).every((source) => source === 'MOCK' || source === 'DEV_MOCK'),
         'the isolated paper demo must return explicitly simulated candles');
+      const briefingResponse = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/market-briefing');
+      await page.getByRole('link', { name: 'Today', exact: true }).click();
+      const briefing = await briefingResponse;
+      assert.equal(briefing.status(), 200);
+      assert.equal((await briefing.json()).markets.length, 3);
+      await page.getByRole('heading', { name: 'Previous scenarios' }).waitFor();
     } finally {
       await page.close();
     }

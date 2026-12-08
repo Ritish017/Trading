@@ -20,6 +20,7 @@ from backend.app.database.connection import init_db, check_db_health
 from backend.app.broker_providers.base import NormalizedTick
 from backend.app.market_data.canonical_store import canonical_store
 from backend.app.market_data.service import MarketDataService
+from backend.app.market_briefing import router as market_briefing_router
 from backend.app.market_data.candle_aggregator import MarketCandleAggregator
 from backend.app.quant_engine.indicators import (
     calculate_ema, calculate_vwap, calculate_rsi, calculate_macd, calculate_atr, calculate_bollinger_bands, detect_support_resistance, calculate_roc, calculate_stochastic, calculate_relative_volume
@@ -50,6 +51,7 @@ app = FastAPI(
     version="2.5.0",
     description="Production-grade personal quantitative research & trading engine API for Indian Equities (NSE/BSE)."
 )
+app.include_router(market_briefing_router)
 
 # Configure explicit CORS origins adhering to W3C credentialed CORS specifications
 allowed_origins = [o.strip() for o in settings.cors_allowed_origins.split(",") if o.strip()]

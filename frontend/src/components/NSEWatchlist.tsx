@@ -182,26 +182,37 @@ export const NSEWatchlist: React.FC<NSEWatchlistProps> = ({
               return (
                 <div
                   key={stock.symbol}
-                  onClick={() => onSelectStock(stock)}
-                  className={`flex items-center justify-between p-2 rounded-xl transition-all cursor-pointer border ${
+                  className={`flex items-center justify-between p-2 rounded-xl transition-all border ${
                     isSelected
                       ? 'bg-amber-500/10 border-amber-500/50 text-white shadow-sm'
                       : 'bg-[#14151b]/70 hover:bg-stone-800/50 border-stone-800/40 text-stone-200'
                   }`}
                 >
-                  {/* Left: Star + Symbol & Name */}
+                  {/* Left: Star + Select Stock Button */}
                   <div className="flex items-center space-x-2 min-w-0 pr-1.5 flex-1">
-                    <Star
+                    <button
+                      type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         onToggleFavorite(stock.symbol);
                       }}
-                      className={`w-3.5 h-3.5 shrink-0 cursor-pointer transition-colors ${
-                        stock.isFavorite ? 'text-amber-400 fill-amber-400' : 'text-stone-600 hover:text-stone-400'
-                      }`}
-                    />
+                      aria-label={`${stock.isFavorite ? 'Remove' : 'Add'} ${stock.symbol} favorite`}
+                      aria-pressed={Boolean(stock.isFavorite)}
+                      className="p-0.5 rounded hover:bg-stone-800 cursor-pointer shrink-0"
+                    >
+                      <Star
+                        className={`w-3.5 h-3.5 transition-colors ${
+                          stock.isFavorite ? 'text-amber-400 fill-amber-400' : 'text-stone-600 hover:text-stone-400'
+                        }`}
+                      />
+                    </button>
 
-                    <div className="flex flex-col min-w-0 flex-1">
+                    <button
+                      type="button"
+                      onClick={() => onSelectStock(stock)}
+                      aria-pressed={isSelected}
+                      className="flex flex-col min-w-0 flex-1 text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded"
+                    >
                       <div className="flex items-center space-x-1">
                         <span className="font-extrabold font-mono text-xs tracking-tight text-white">
                           {stock.symbol.split('.')[0]}
@@ -215,7 +226,7 @@ export const NSEWatchlist: React.FC<NSEWatchlistProps> = ({
                       <span className="text-[10px] text-stone-400 truncate">
                         {stock.name}
                       </span>
-                    </div>
+                    </button>
                   </div>
 
                   {/* Right: Price (₹) & Change (%) */}
@@ -277,26 +288,38 @@ export const NSEWatchlist: React.FC<NSEWatchlistProps> = ({
                   return (
                     <tr
                       key={stock.symbol}
-                      onClick={() => onSelectStock(stock)}
-                      className={`hover:bg-stone-800/40 transition-colors cursor-pointer ${
+                      className={`hover:bg-stone-800/40 transition-colors ${
                         isSelected ? 'bg-amber-500/10 border-l-2 border-amber-500' : ''
                       }`}
                     >
-                      <td className="py-2 pl-1 shrink-0" onClick={(e) => { e.stopPropagation(); onToggleFavorite(stock.symbol); }}>
-                        <Star
-                          className={`w-3.5 h-3.5 cursor-pointer transition-colors ${
-                            stock.isFavorite ? 'text-amber-400 fill-amber-400' : 'text-stone-600 hover:text-stone-400'
-                          }`}
-                        />
+                      <td className="py-2 pl-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => onToggleFavorite(stock.symbol)}
+                          aria-label={`${stock.isFavorite ? 'Remove' : 'Add'} ${stock.symbol} favorite`}
+                          aria-pressed={Boolean(stock.isFavorite)}
+                          className="p-0.5 rounded hover:bg-stone-800 cursor-pointer"
+                        >
+                          <Star
+                            className={`w-3.5 h-3.5 transition-colors ${
+                              stock.isFavorite ? 'text-amber-400 fill-amber-400' : 'text-stone-600 hover:text-stone-400'
+                            }`}
+                          />
+                        </button>
                       </td>
 
                       <td className="py-2 pr-2">
-                        <div className="flex flex-col">
+                        <button
+                          type="button"
+                          onClick={() => onSelectStock(stock)}
+                          aria-pressed={isSelected}
+                          className="flex flex-col text-left cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 rounded"
+                        >
                           <span className="font-extrabold text-stone-100 font-mono text-xs">{stock.symbol.split('.')[0]}</span>
                           <span className="text-[9px] text-stone-400 font-medium truncate max-w-[95px]">
                             {stock.name}
                           </span>
-                        </div>
+                        </button>
                       </td>
 
                       <td className="py-2 font-mono font-black text-stone-100 text-xs whitespace-nowrap">

@@ -268,10 +268,12 @@ export default function App(): React.ReactElement {
                   const isSelected = activeSymbol === coin.symbol;
 
                   return (
-                    <div
+                    <button
+                      type="button"
                       key={coin.symbol}
+                      aria-pressed={isSelected}
                       onClick={() => setActiveSymbol(coin.symbol)}
-                      className={`flex items-center justify-between p-2 rounded border transition cursor-pointer ${
+                      className={`w-full text-left flex items-center justify-between p-2 rounded border transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-cyan ${
                         isSelected
                           ? 'bg-bg-surface border-accent-cyan/40'
                           : 'bg-bg-surface/30 hover:bg-bg-surface/70 border-border-card/40'
@@ -292,7 +294,7 @@ export default function App(): React.ReactElement {
                           {chg == null ? "—" : chg.toFixed(2) + "%"}
                         </div>
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
@@ -303,7 +305,7 @@ export default function App(): React.ReactElement {
           <section className="col-span-12 lg:col-span-7 flex flex-col space-y-2.5 min-h-0 overflow-hidden">
             <div className="bg-bg-card border border-border-card rounded flex flex-col flex-1 min-h-[26rem] lg:min-h-0 p-2.5 overflow-hidden">
               {/* Chart Header Bar */}
-              <div className="flex items-center justify-between pb-2 border-b border-border-card mb-2 shrink-0">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border-card mb-2 shrink-0">
                 <div className="flex items-center space-x-2">
                   <BarChart3 className="w-4 h-4 text-accent-cyan" />
                   <span className="text-xs font-bold tracking-wider text-text-primary">
@@ -318,7 +320,7 @@ export default function App(): React.ReactElement {
                 </div>
 
                 {/* Timeframe & Overlay Toggles */}
-                <div className="flex items-center space-x-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <div className="flex items-center space-x-1 text-xs font-mono bg-bg-void p-0.5 rounded border border-border-card">
                     {TIMEFRAMES.map((tf) => (
                       <button
@@ -547,7 +549,7 @@ export default function App(): React.ReactElement {
       {/* Tab 3: Dual Executive Council Arena */}
       {activeTab === 'council' && (
         <main className="flex-1 min-h-0 p-6 overflow-y-auto max-w-5xl mx-auto w-full space-y-4">
-          <div className="flex items-center justify-between bg-bg-card border border-border-card rounded p-4 shrink-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-bg-card border border-border-card rounded p-4 shrink-0">
             <div>
               <h2 className="text-sm font-bold text-text-primary flex items-center space-x-2">
                 <Scale className="w-4 h-4 text-accent-amber" />

@@ -50,7 +50,8 @@ async function withPage(run, options = {}) {
   const context = await browser.newContext(options);
   const state = { controls: { configured: true, all: false, india: false, crypto: false }, writes: [], failWrite: false,
     replayCandles: [], quotes: [], feed: null, cryptoStatus: { status: 'RUNNING', decisions: [] },
-    balance: 0, position: null, orderReplies: [], orders: [], closes: [], backtest: null, signalScan: null, cryptoCandles: null };
+    balance: 0, position: null, orderReplies: [], orders: [], closes: [], backtest: null, signalScan: null, cryptoCandles: null,
+    customHandler: null };
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -118,6 +119,10 @@ async function withPage(run, options = {}) {
         SILVER: { quote: { ltp: 123456 }, integrity: { is_valid: false, verdict: 'STALE' } },
         CRUDEOIL: null,
       } });
+    }
+    if (state.customHandler) {
+      const handled = await state.customHandler(route, request, url);
+      if (handled !== false) return;
     }
     if (url.pathname.startsWith('/api/') || url.pathname === '/health') {
       return route.fulfill({ status: 503, json: { detail: 'Unavailable in browser fixture' } });
@@ -466,6 +471,455 @@ test('Crypto distinguishes provider response from simulation and reloads the req
     await frame.getByRole('button', { name: '15m', exact: true }).click();
     assert.ok(new URL((await request).url()).searchParams.get('symbol'));
     await frame.getByText(/History: Binance spot REST/).waitFor({ timeout: 12000 });
+  });
+});
+
+test('terminal surfaces simulated mock and disconnected feed states accurately plus keyboard watchlist and mobile layout', async () => {
+  await withPage(async (page, state) => {
+    state.feed = { active_provider: 'MOCK', provider_mode: 'SIMULATED', status: 'SIMULATED', is_live: false, ws_connected: false };
+    state.quotes = [
+      { symbol: 'RELIANCE.NS', price: 1332.6, change: 4.2, changePercent: 0.32, isNifty50: true, volume: 100000 },
+      { symbol: 'TCS.NS', price: 3421.5, change: -12.0, changePercent: -0.35, isNifty50: true, volume: 50000 },
+    ];
+    state.replayCandles = Array.from({ length: 10 }, (_, idx) => ({
+      time: 1796636400 + idx * 300,
+      open: 1330 + idx,
+      high: 1332 + idx,
+      low: 1329 + idx,
+      close: 1331 + idx,
+      volume: 1000,
+      source: 'MOCK',
+    }));
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`${origin}/#india`);
+    await page.getByText(/SIMULATED · DEV MOCK/).first().waitFor();
+
+    // Keyboard accessibility: focus favorite button & stock selector button cleanly without nested button DOM errors
+    const favBtn = page.getByRole('button', { name: 'Remove TCS.NS favorite' });
+    await favBtn.focus();
+    await page.keyboard.press('Enter');
+    await page.getByRole('button', { name: 'Add TCS.NS favorite' }).waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Add TCS.NS favorite' }).getAttribute('aria-pressed'), 'false');
+
+    const tcsBtn = page.locator('button', { hasText: 'TCS' }).filter({ hasText: 'Tata Consultancy' }).first();
+    await tcsBtn.focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await tcsBtn.getAttribute('aria-pressed'), 'true');
+
+    // Mobile viewport check: zero overflow
+    await page.setViewportSize({ width: 390, height: 844 });
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    assert.ok(overflow <= 4, `India mobile layout overflow=${overflow}px`);
+  });
+
+  // Disconnected feed regression check in clean sequential page
+  await withPage(async (offlinePage, offlineState) => {
+    offlineState.feed = { active_provider: 'UPSTOX', provider_mode: 'UNAVAILABLE', status: 'DISCONNECTED', is_live: false, ws_connected: false };
+    offlineState.quotes = [];
+    await offlinePage.goto(`${origin}/#india`);
+    await offlinePage.getByText('DATA DISCONNECTED').waitFor();
+    await offlinePage.getByText('FEED UNAVAILABLE', { exact: true }).waitFor();
+  });
+});
+
+test('intelligence commodities clears stale forecast on switch, surfaces reasoner failure with prior forecast, and gates phase4 metrics', async () => {
+  await withPage(async (page, state) => {
+    let failGenerate = false;
+    state.customHandler = async (route, request, url) => {
+      if (url.pathname === '/api/market-intelligence/forecast/GOLD_MCX') {
+        await route.fulfill({
+          json: {
+            latest: {
+              forecast_id: 'fc-gold-1',
+              version: 1,
+              instrument_id: 'GOLD_MCX',
+              symbol: 'GOLD',
+              current_price: 138500,
+              currency: 'INR',
+              unit: '₹/10g',
+              exchange: 'MCX',
+              forecast_timestamp: Math.floor(Date.now() / 1000) - 30,
+              valid_until: Math.floor(Date.now() / 1000) + 3600,
+              direction: 'BULLISH',
+              confidence: 74,
+              bullish_scenario: { price_target: 141000, probability: 55, expected_change_pct: 1.8, supporting_evidence: ['Spot support'] },
+              base_scenario: { price_target: 138900, probability: 30, expected_change_pct: 0.3, supporting_evidence: ['Range consolidation'] },
+              bearish_scenario: { price_target: 135800, probability: 15, expected_change_pct: -1.9, supporting_evidence: ['Yield spike'] },
+              price_range: { lower: 135800, upper: 141000 },
+              volatility_assessment: 'MODERATE',
+              horizons: [{ horizon: '24H', expected_price: 139200, lower_bound: 137800, upper_bound: 140500, volatility_assessment: 'MODERATE' }],
+              self_challenge_critique: 'Watch USDINR resistance.',
+              invalidation_conditions: ['Close below 135800'],
+              key_risks: ['US CPI surprise'],
+              evidence_references: [{ type: 'PRICE', statement: 'Upstox MCX feed', source: 'UPSTOX', timestamp: Math.floor(Date.now() / 1000) }],
+              reasoning_summary: 'GOLD thesis grounded in verified session range.',
+              status: 'LIVE',
+            },
+            live_quote: { ltp: 138500, open: 138000, high: 139100, low: 137700, close: 138200, volume: 1200, open_interest: 4500, last_trade_time: Date.now() - 15000, market_status: 'OPEN', trading_symbol: 'GOLDM26FUT' },
+          },
+        });
+        return true;
+      }
+      if (url.pathname === '/api/market-intelligence/forecast/generate/GOLD_MCX' && request.method() === 'POST') {
+        if (failGenerate) {
+          await route.fulfill({ status: 503, json: { detail: 'Gemini reasoner quota exhausted' } });
+          return true;
+        }
+        await route.fulfill({ status: 503, json: { detail: 'Unexpected generate call' } });
+        return true;
+      }
+      if (url.pathname === '/api/market-intelligence/forecast/SILVER_MCX') {
+        await route.fulfill({ status: 404, json: { detail: 'No verified SILVER forecast yet' } });
+        return true;
+      }
+      if (url.pathname === '/api/v1/validation/forecasts') {
+        await route.fulfill({
+          json: [{ snapshot_id: 'snap-1', forecast_id: 'fc-1', version: 1, instrument_id: 'GOLD_MCX', symbol: 'GOLD', exchange: 'MCX', asset_class: 'COMMODITY', reference_price: 138500, currency: 'INR', creation_timestamp: Math.floor(Date.now() / 1000) - 60, forecast_horizon: '24H', valid_until: Math.floor(Date.now() / 1000) + 3600, direction: 'BULLISH', confidence: 74, bullish_probability: 55, base_probability: 30, bearish_probability: 15, bull_target: 141000, base_target: 138900, bear_target: 135800, sha256_hash: 'deadbeef12345678', feed_latency: 'LIVE', thesis_summary: 'Immutable snapshot check' }],
+        });
+        return true;
+      }
+      if (url.pathname === '/api/v1/validation/evaluations') {
+        await route.fulfill({ json: [] });
+        return true;
+      }
+      if (url.pathname === '/api/v1/validation/paper-ledger') {
+        await route.fulfill({ json: { trades: [], portfolio_summary: null } });
+        return true;
+      }
+      if (url.pathname === '/api/v1/validation/analytics') {
+        await route.fulfill({
+          json: {
+            global_metrics: { sample_size: 3, directional_accuracy_pct: 66.7, brier_score: 0.19, mean_absolute_error_pct: 0.85, expected_calibration_error: 0.08, status: 'INSUFFICIENT_DATA' },
+            by_instrument: {},
+            by_horizon: {},
+            total_evaluations: 3,
+          },
+        });
+        return true;
+      }
+      if (url.pathname === '/api/v1/validation/gate-status') {
+        await route.fulfill({ json: { live_trading_locked: true, lock_reason: 'Sample < 10', consecutive_sessions_tracked: 2, required_consecutive_sessions: 5, session_gate_cleared: false, tracked_sessions: ['2026-12-06', '2026-12-07'], status_label: 'LOCKED' } });
+        return true;
+      }
+      if (url.pathname === '/api/commodities/calendar-events') {
+        await route.fulfill({ json: { events: [] } });
+        return true;
+      }
+      return false;
+    };
+
+    await page.goto(`${origin}/#india`);
+    await page.getByRole('button', { name: /Intelligence & Commodities/ }).click();
+    await page.getByText('GOLD thesis grounded in verified session range.').waitFor();
+
+    // Even when a prior forecast is visible, Run Live Reasoner error must surface role=alert
+    failGenerate = true;
+    await page.getByRole('button', { name: /Run Live Reasoner/ }).click();
+    await page.getByRole('alert').getByText(/Gemini reasoner quota exhausted/).waitFor();
+
+    // Switching asset chip clears prior GOLD forecast instead of leaving stale thesis on screen
+    await page.getByRole('button', { name: /Silver \(MCX\)/ }).click();
+    assert.equal(await page.getByText('GOLD thesis grounded in verified session range.').count(), 0);
+    await page.getByRole('alert').getByText(/Forecast not yet generated for this instrument/).waitFor();
+
+    // Phase 4 Validation Dashboard shows N/A* gating when sample_size < 10 and switches tabs
+    await page.getByText('*Sample < 10 (Zero-Mock)').waitFor();
+    await page.getByRole('button', { name: /Immutable Forecast Snapshots/ }).click();
+    await page.getByText(/deadbeef12\.\.\.345678/).waitFor();
+  });
+});
+
+test('institutional flow, signal center workflow, and autonomous bot plus option chain controls work end to end', async () => {
+  await withPage(async (page, state) => {
+    await page.goto(`${origin}/#setup`);
+    await saveDemoKey(page);
+    let failBotScan = true;
+    let paperOrderStatus = 'REJECTED';
+    const qualifiedSignal = {
+      signal_id: 'sig-hdfc-1',
+      symbol: 'HDFCBANK.NS',
+      exchange: 'NSE',
+      timeframe: '15m',
+      direction: 'LONG',
+      state: 'QUALIFIED',
+      quality_grade: 'A',
+      opportunity_score: 88.4,
+      confidence: 82,
+      entry: 1680.5,
+      stop_loss: { price: 1662.0, method: '1.5x ATR' },
+      targets: [{ level: 1, price: 1715.0, expected_rr: 1.9 }],
+      risk_reward: 1.86,
+      regime: 'TRENDING_BULL',
+      regime_confidence: 84,
+      regime_compatible: true,
+      provenance: 'UPSTOX_REST',
+      data_quality: 'VERIFIED',
+      why_reasons: ['✓ Price holds VWAP'],
+      invalidation_conditions: ['Break below 1662'],
+      strategy_votes: [{ strategy_id: 'vwap', strategy_name: 'VWAP Trend', category: 'MOMENTUM', direction: 'LONG', confidence: 85, is_correlated_with: [] }],
+      mtf_alignment: {
+        timeframes: [{ timeframe: '5m', trend: 'BULLISH', rsi: 61, entry_quality: 'IDEAL' }],
+        alignment_label: 'CONFIRMED BULLISH',
+        confirmation_message: '5m aligned bullish',
+        conflict_warnings: [],
+      },
+      hard_gates_passed: 14,
+      hard_gates_total: 14,
+      validation_gates: [{ gate_id: 'g1', gate_name: 'Liquidity', gate_type: 'HARD', result: 'PASS', evidence: 'OK' }],
+    };
+    state.signalScan = {
+      is_market_open: true,
+      market_regime: 'TRENDING_BULL',
+      qualified_signals: [qualifiedSignal],
+      watchlist_signals: [],
+      rejected_signals: [],
+      total_scanned: 1,
+    };
+    state.customHandler = async (route, request, url) => {
+      if (url.pathname === '/api/signals/active') {
+        await route.fulfill({ json: { signals: [qualifiedSignal] } });
+        return true;
+      }
+      if (url.pathname === '/api/signals/rejected/recent') {
+        await route.fulfill({ json: { rejections: [{ symbol: 'WIPRO.NS', gate_failed: 'RVOL Gate', reason: 'Volume 0.6x < 1.2x' }] } });
+        return true;
+      }
+      if (url.pathname === '/api/signals/sig-hdfc-1/paper-trade' && request.method() === 'POST') {
+        if (paperOrderStatus === 'REJECTED') {
+          await route.fulfill({ json: { order_result: { status: 'REJECTED', reason: 'Risk cap reached' } } });
+          return true;
+        }
+        await route.fulfill({ json: { order_result: { status: 'FILLED', fill_price: 1680.5 } } });
+        return true;
+      }
+      if (url.pathname === '/api/market/fii-dii') {
+        await route.fulfill({ json: { fiiCashNetCr: 1245.5, diiCashNetCr: -320.2, fiiIndexFuturesCr: 410.0, fiiIndexOptionsCr: -120.5, date: '2026-12-07' } });
+        return true;
+      }
+      if (url.pathname === '/api/market/announcements') {
+        await route.fulfill({ json: [{ id: 'sebi-1', companySymbol: 'HDFCBANK.NS', headline: 'NSE Margin Circular Update', details: 'Margin framework aligned.', timestamp: '09:15 IST', category: 'REGULATORY' }] });
+        return true;
+      }
+      if (url.pathname === '/api/nifty-bot/status') {
+        await route.fulfill({ json: { auto_trade_enabled: false, bot_state: 'IDLE', active_position: null, daily_pnl: 0, daily_drawdown_pct: 0, daily_loss_limit_pct: 2, initial_capital: 10000, active_positions_count: 0, active_positions: [], is_market_open: true, is_expiry_day: false, is_post_1pm_expiry: false } });
+        return true;
+      }
+      if (url.pathname === '/api/news/sentiment') {
+        await route.fulfill({ json: { aggregate_sentiment: 0.35, sentiment_label: 'BULLISH', high_impact_catalyst_detected: false, catalyst_summary: 'Stable macro backdrop', headline_count: 1, top_headlines: [{ title: 'IT Leads Nifty Gains', source: 'NSE', sentiment_score: 0.4, urgency: 'LOW', affected_segment: 'NIFTY_IT' }] } });
+        return true;
+      }
+      if (url.pathname === '/api/nifty-bot/rules') {
+        await route.fulfill({ json: { rules: [{ rule_id: 'r1', name: 'Opening Range Filter', regime: 'TRENDING', status: 'ACTIVE', confidence: 80, action_type: 'ENTRY', rule_description: 'Breakout check', condition_logic: 'Close > ORH', trades_applied: 5, win_count: 4, loss_count: 1, synthesized_by: 'JARVIS', generation: 1 }] } });
+        return true;
+      }
+      if (url.pathname === '/api/nifty-bot/models') {
+        await route.fulfill({ json: { fast: 'gemini-3.8-flash', pro: 'DeepSeek-V4-Flash', hasKey: true } });
+        return true;
+      }
+      if (url.pathname === '/api/nifty-bot/scan' && request.method() === 'POST') {
+        if (failBotScan) {
+          await route.fulfill({ status: 503, json: { detail: 'Scanner busy' } });
+          return true;
+        }
+        await route.fulfill({ json: { status: 'SCANNED', signal: { action: 'NO_TRADE', reason: 'Waiting for breakout confirmation' } } });
+        return true;
+      }
+      if (url.pathname.startsWith('/api/market/option-chain/')) {
+        const strikes = Array.from({ length: 25 }, (_, i) => {
+          const strike = 24000 + i * 50;
+          return {
+            strike,
+            call: { oi: 100000 + i * 1000, volume: 5000, iv: 14.2, delta: 0.5, bid: 179.5, ask: 180.5, ltp: 180 },
+            put: { oi: 120000 + i * 500, volume: 4800, iv: 15.1, delta: -0.5, bid: 119.5, ask: 120.5, ltp: 120 },
+          };
+        });
+        await route.fulfill({ json: { status: 'AVAILABLE', symbol: 'NIFTY 50', spotPrice: 24600, atmStrike: 24600, maxPainStrike: 24550, pcr: 1.15, impliedVolatility: 14.6, expiryDate: '2026-12-10', available_expiries: ['2026-12-10', '2026-12-17'], totalCallOI: 2600000, totalPutOI: 3100000, strikes } });
+        return true;
+      }
+      return false;
+    };
+
+    await page.getByRole('link', { name: 'India Trading', exact: true }).click();
+    await page.getByRole('button', { name: /Intelligence & Commodities/ }).click();
+    await page.getByRole('button', { name: /Institutional Flow/ }).click();
+    await page.getByText(/NSE Margin Circular Update/).waitFor();
+
+    // Signal Center tabs & PAPER LONG rejected then filled feedback
+    await page.getByRole('button', { name: /Signal Center/ }).click();
+    await page.getByRole('button', { name: 'SCAN UNIVERSE' }).click();
+    await page.getByRole('button', { name: /HDFCBANK/ }).click();
+    await page.getByRole('button', { name: 'Strategies', exact: true }).click();
+    await page.getByText('VWAP Trend').waitFor();
+    await page.getByRole('button', { name: 'MTF', exact: true }).click();
+    await page.getByRole('button', { name: 'Gates', exact: true }).click();
+    await page.getByText(/HARD GATES \(14\/14\)/).waitFor();
+
+    paperOrderStatus = 'REJECTED';
+    await page.getByRole('button', { name: 'PAPER LONG' }).click();
+    await page.getByText(/Order Rejected: Risk cap reached/).waitFor();
+
+    paperOrderStatus = 'FILLED';
+    await page.getByRole('button', { name: 'PAPER LONG' }).click();
+    await page.getByText(/Filled at ₹1680\.50/).waitFor();
+
+    // Autonomous Bot & Option Chain filters
+    await page.getByRole('button', { name: /Autonomous Bot & F&O/ }).click();
+    await page.getByRole('button', { name: 'Scan Now' }).click();
+    await page.getByText(/Scanner busy/).waitFor();
+    failBotScan = false;
+    await page.getByRole('button', { name: 'Scan Now' }).click();
+    await page.getByRole('button', { name: '±20 ATM' }).click();
+    await page.getByRole('button', { name: 'All Strikes' }).click();
+  });
+});
+
+test('portfolio lifecycle requires auth, reports promotion errors cleanly, and succeeds with key', async () => {
+  await withPage(async (page, state) => {
+    let lifecycleState = 'RESEARCH_CANDIDATE';
+    let allowPromote = false;
+    const transitionHeaders = [];
+    state.customHandler = async (route, request, url) => {
+      if (url.pathname === '/api/paper/lifecycle/candidates') {
+        await route.fulfill({ json: { candidates: [{ candidate_id: 'cand-1', strategy_id: 'ema_cross', strategy_name: 'EMA Momentum Alpha', lifecycle_state: lifecycleState, backtest_cagr_pct: 18.4, backtest_sharpe: 1.72, walk_forward_efficiency: 78.5 }] } });
+        return true;
+      }
+      if (url.pathname === '/api/paper/lifecycle/transition' && request.method() === 'POST') {
+        transitionHeaders.push(request.headers()['x-api-key'] || null);
+        if (!allowPromote) {
+          await route.fulfill({ status: 401, json: { detail: 'Operator key missing' } });
+          return true;
+        }
+        lifecycleState = 'PAPER_TESTING';
+        await route.fulfill({ json: { status: 'PROMOTED', lifecycle_state: lifecycleState } });
+        return true;
+      }
+      if (url.pathname === '/api/paper/copilot' && request.method() === 'POST') {
+        await route.fulfill({ json: { reply: 'Paper risk audit complete.' } });
+        return true;
+      }
+      return false;
+    };
+
+    await page.goto(`${origin}/#india`);
+    await page.getByRole('button', { name: /Portfolio & Risk/ }).click();
+    await page.getByRole('button', { name: /Research Lifecycle \(1\)/ }).click();
+    await page.getByRole('button', { name: 'Promote to Paper' }).click();
+    await page.getByRole('alert').getByText(/Operator key missing/).waitFor();
+    assert.equal(transitionHeaders[0], null);
+
+    await page.goto(`${origin}/#setup`);
+    await saveDemoKey(page);
+    await page.getByRole('link', { name: 'India Trading', exact: true }).click();
+    await page.getByRole('button', { name: /Portfolio & Risk/ }).click();
+    await page.getByRole('button', { name: /Research Lifecycle \(1\)/ }).click();
+    allowPromote = true;
+    await page.getByRole('button', { name: 'Promote to Paper' }).click();
+    await page.getByText('PAPER_TESTING').waitFor();
+    assert.equal(transitionHeaders[1], demoKey);
+  });
+});
+
+test('quant research lab modules render states, provenance, and HTTP error alerts cleanly', async () => {
+  await withPage(async (page, state) => {
+    let failCommandCenter = true;
+    state.customHandler = async (route, request, url) => {
+      if (url.pathname === '/api/research-factory/hypotheses') {
+        await route.fulfill({ status: 503, json: { detail: 'Factory queue offline' } });
+        return true;
+      }
+      if (url.pathname.startsWith('/api/fundamentals/company/')) {
+        await route.fulfill({ status: 503, json: { detail: 'Fundamentals DB offline' } });
+        return true;
+      }
+      if (url.pathname.startsWith('/api/fundamentals/portfolio-research/')) {
+        await route.fulfill({ status: 503, json: { detail: 'Portfolio research offline' } });
+        return true;
+      }
+      if (url.pathname.startsWith('/api/research-command-center/') && request.method() === 'GET') {
+        if (failCommandCenter) {
+          await route.fulfill({ status: 503, json: { detail: 'Command snapshot unavailable' } });
+          return true;
+        }
+        await route.fulfill({
+          json: {
+            snapshot: {
+              market: { symbol: 'RELIANCE.NS', current_price: 1332.6, change_pct: 0.45, provider: 'UPSTOX', market_status: 'OPEN', technical_freshness: 'LIVE', market_regime: 'TRENDING', trend_state: 'BULLISH' },
+              alignment: { active_count: 12, total_strategies: 20, rule_coverage_pct: 60 },
+              confluence: { confluence_quadrant: 'GROWTH', fundamental_state: 'STRONG' },
+              strategies: [{ strategy_id: 's1', strategy_name: 'VWAP Momentum', category: 'Momentum', state: 'SIGNAL_ACTIVE', description: 'Trend strategy', rule_evaluations: [] }],
+              fundamentals: [],
+              historical_analogues: { total_similar_observations: 12, disclaimer: 'Verified PIT sample', forward_1_bar_median: 0.4, forward_5_bar_median: 1.2, forward_20_bar_median: 2.5, mae_median: -0.9, mfe_median: 3.1 },
+              paper_status: { decision: 'PROCEED', hypothesis_id: 'hyp-1', version: 1, trade_count: 4, required_sample_size: 10, progress_pct: 40, fingerprint: 'deadbeef1234567890' },
+              contradictions: { supporting_evidence: ['Positive momentum'], contradicting_evidence: [] },
+              cross_stock: [],
+              provenance: { current_price: { metric_key: 'current_price', classification: 'DIRECT_QUOTE', source: 'UPSTOX_V2', provider: 'UPSTOX', timestamp: Date.now(), formula_or_rule: 'LTP', raw_inputs: {} } },
+            },
+          },
+        });
+        return true;
+      }
+      if (url.pathname === '/api/ai/strategy-hypothesis' && request.method() === 'POST') {
+        await route.fulfill({ json: { hypothesis: 'VWAP confirms institutional accumulation when RVOL > 1.5x.' } });
+        return true;
+      }
+      return false;
+    };
+
+    await page.goto(`${origin}/#india`);
+    await page.getByRole('button', { name: /Quant Research Lab/ }).click();
+    await page.getByRole('button', { name: /Research Factory/ }).click();
+    await page.getByRole('alert').getByText(/Failed to load research hypotheses/).waitFor();
+
+    await page.getByRole('button', { name: /Fundamentals/ }).click();
+    await page.getByRole('alert').getByText(/Fundamentals DB offline|HTTP 503/).waitFor();
+
+    await page.getByRole('button', { name: /Telemetry/ }).click();
+    await page.getByRole('alert').getByText(/Failed to load command center snapshot/).waitFor();
+    failCommandCenter = false;
+    await page.locator('button[title="Refresh Snapshot"]').click();
+    await page.getByText('TRENDING').waitFor();
+    await page.getByRole('button', { name: 'Evidence', exact: true }).first().click();
+    await page.getByText(/EVIDENCE PROVENANCE AUDIT: current_price/).waitFor();
+
+    await page.getByRole('button', { name: /Academy/ }).click();
+    const academyInput = page.getByPlaceholder(/Ask Copilot about VWAP setups/);
+    await academyInput.fill('Explain VWAP institutional flow');
+    await academyInput.press('Enter');
+    await page.getByText(/VWAP confirms institutional accumulation/).waitFor();
+  });
+});
+
+test('crypto workspace supports keyboard watchlist selection, mobile responsive header, indicators engine, and council consultation', async () => {
+  await withPage(async (page, state) => {
+    state.cryptoCandles = Array.from({ length: 250 }, (_, index) =>
+      [1796634000000 - (249 - index) * 3600000, '100', '105', '95', '102', '25']);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`${origin}/#crypto`);
+    const frame = page.frameLocator('iframe[title="APEX Crypto workspace"]');
+    await frame.getByText(/History: Binance spot REST/).waitFor({ timeout: 12000 });
+
+    // Keyboard watchlist switching using accessible button semantics
+    const ethRow = frame.getByRole('button', { name: /ETH\/USDT Ethereum/ });
+    await ethRow.focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await ethRow.getAttribute('aria-pressed'), 'true');
+
+    // Indicators Engine tab
+    await frame.getByRole('button', { name: 'Technical Indicators Engine' }).click();
+    await frame.getByText('MATHEMATICAL INDICATOR ENGINE INSPECTOR').waitFor();
+
+    // Dual Executive Council tab & consultation
+    await frame.getByRole('button', { name: 'Dual Executive Council' }).click();
+    const councilInput = frame.getByPlaceholder(/Inquire of the Council regarding/);
+    await councilInput.fill('What is our stop-loss risk?');
+    await frame.getByLabel('COUNCIL CONSULTATION DESK').getByRole('button', { name: 'Consult' }).click();
+    await frame.getByText('What is our stop-loss risk?').waitFor();
+
+    // Mobile 390px layout check on Crypto frame
+    await page.setViewportSize({ width: 390, height: 844 });
+    await frame.getByRole('button', { name: 'Terminal Dashboard' }).click();
+    const frameOverflow = await frame.locator('body').evaluate((el) => el.scrollWidth - el.clientWidth);
+    assert.ok(frameOverflow <= 4, `Crypto mobile layout overflow=${frameOverflow}px`);
   });
 });
 

@@ -209,6 +209,8 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
             return (
               <button
                 key={tab.id}
+                type="button"
+                aria-pressed={isTabActive}
                 onClick={() => handlePrimaryClick(tab)}
                 className={`flex items-center space-x-2.5 px-4 py-2 rounded-xl font-mono text-xs font-bold transition-all cursor-pointer border ${
                   isTabActive
@@ -256,6 +258,8 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
             return (
               <button
                 key={sub.id}
+                type="button"
+                aria-pressed={isSubActive}
                 onClick={() => onSelectPage(sub.id)}
                 className={`flex items-center space-x-1.5 px-3 py-1 rounded-lg text-xs font-mono transition-all cursor-pointer border ${
                   isSubActive
@@ -289,6 +293,8 @@ export const NavigationTabs: React.FC<NavigationTabsProps> = ({
             return (
               <button
                 key={sub.id}
+                type="button"
+                aria-pressed={isSubActive}
                 onClick={() => onSelectPage(sub.id)}
                 className={`flex items-center space-x-1.5 px-3 py-1 rounded-lg text-xs font-mono transition-all cursor-pointer border ${
                   isSubActive

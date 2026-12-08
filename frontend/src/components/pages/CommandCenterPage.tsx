@@ -247,6 +247,9 @@ export const CommandCenterPage: React.FC<CommandCenterPageProps> = ({
       if (res.ok) {
         const data = await res.json();
         setCopilotMessages(prev => [...prev, { role: 'assistant', text: data.reply || 'No response.' }]);
+      } else {
+        const err = await res.json().catch(() => ({}));
+        setCopilotMessages(prev => [...prev, { role: 'assistant', text: `Copilot error: ${err.detail || 'HTTP ' + res.status}` }]);
       }
     } catch (e: any) {
       setCopilotMessages(prev => [...prev, { role: 'assistant', text: `Copilot error: ${e.message}` }]);
@@ -317,6 +320,13 @@ export const CommandCenterPage: React.FC<CommandCenterPageProps> = ({
           </button>
         </div>
       </div>
+
+      {error && (
+        <div role="alert" className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-300 text-xs flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
 
       {snapshot && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1">

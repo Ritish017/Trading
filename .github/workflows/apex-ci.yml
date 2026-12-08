@@ -61,6 +61,8 @@ jobs:
           APEX_CRYPTO_DIST: frontend/dist/crypto
       - name: Test the local paper API through the browser
         shell: bash
+        env:
+          APEX_CRYPTO_DIST: frontend/dist/crypto
         run: |
           python -u scripts/run_local_paper.py --no-browser > "$RUNNER_TEMP/apex-paper.log" 2>&1 &
           demo_pid=$!

@@ -104,6 +104,7 @@ def run(args):
             APEX_ENV="development", ENVIRONMENT="development", ACTIVE_BROKER_PROVIDER="MOCK",
             UPSTOX_ENABLED="false", PAPER_TRADING="true", LIVE_TRADING="false", REAL_TRADING_ENABLED="false",
             APEX_PAPER_CONTROL_DIR=str(state), APEX_CRYPTO_STATE_DIR=str(state),
+            APEX_BRIEFING_DB=str(state / "market-briefing.db"),
             DATABASE_URL="sqlite+aiosqlite:///" + (state / "demo.sqlite").as_posix(),
             API_AUTH_TOKEN=account_key, VITE_APEX_CRYPTO_URL=CRYPTO,
             VITE_APEX_WS_URL="ws://127.0.0.1:8001/ws/ticks",

@@ -2,11 +2,20 @@ import pytest
 from httpx import AsyncClient, ASGITransport
 from backend.app.main import app
 
+def _iter_http_routes(routes):
+    """Yield flattened route objects that expose a concrete path attribute."""
+    for route in routes:
+        if hasattr(route, "path"):
+            yield route
+        elif hasattr(route, "routes"):
+            yield from _iter_http_routes(route.routes)
+
+
 def test_fastapi_route_table_zero_duplicates():
     """Verify that every (method, path) route in FastAPI is unique."""
     routes = {}
     duplicates = []
-    for r in app.routes:
+    for r in _iter_http_routes(app.routes):
         methods = getattr(r, "methods", None) or {"GET"}
         for m in methods:
             key = (m, r.path)

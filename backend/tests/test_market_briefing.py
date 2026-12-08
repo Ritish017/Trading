@@ -170,3 +170,93 @@ def test_trend_baseline_uses_only_observations_received_at_origin(briefing_app):
     score = next(item for item in after if item["target"] == "2025-01-09")
     assert score["trend_reference"] == 100 and score["trend_error"] == 1
     assert get_briefing(Response(), T0 + timedelta(days=2))["scenarios"] == before
+
+
+def test_rbi_naive_ist_pubdate_and_418_retains_prior_news(briefing_app):
+    from backend.app.briefing_worker import collect_rbi
+    path = briefing_app
+    # Real rbi.org.in feeds emit RFC 2822 timestamps without timezone offset (IST)
+    rbi_xml = """<?xml version="1.0" encoding="utf-8"?><rss version="2.0"><channel>
+      <item>
+        <title>RBI VRR Auction Notice</title>
+        <link>https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64145</link>
+        <pubDate>Tue, 07 Jan 2025 17:00:00</pubDate>
+      </item>
+    </channel></rss>"""
+    with httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(200, text=rbi_xml))) as client:
+        assert collect_rbi(path, client, lambda: T0)
+    before = get_briefing(Response(), T0)
+    assert len(before["news"]) == 1
+    assert before["news"][0]["published_at"] == "2025-01-07T11:30:00Z"
+    assert get_briefing(Response())["sources"]["rbi"]["status"] == "ready"
+    with httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(418, text="Unauthorised Access"))) as client:
+        assert not collect_rbi(path, client, lambda: T0 + timedelta(minutes=15))
+    after = get_briefing(Response())
+    assert after["sources"]["rbi"]["status"] == "degraded"
+    assert len(after["news"]) == 1
+
+
+def test_collect_india_public_filters_holidays_nulls_and_computes_overlapping_etf_diff(briefing_app):
+    from backend.app.briefing_worker import collect_india_public
+    path = briefing_app
+    # Mark Jan 08 as a closed holiday before collection
+    import_packet(path, {"sessions": [{"session": "2025-01-08", "closes_at": None, "source": "NSE", "url": URL}]}, T0)
+    # Use timestamps at 09:15 IST (03:45 UTC): Jan 06, Jan 07, Jan 08 (holiday), Jan 09 (not closed at T0+2d 05:00Z)
+    ts_list = [1736135100, 1736221500, 1736307900, 1736394300]
+    nsei_payload = {"chart": {"result": [{"timestamp": ts_list, "indicators": {"quote": [{"close": [24000.0, 24240.0, 24300.0, 24500.0]}]}}]}}
+    bees_payload = {"chart": {"result": [{"timestamp": ts_list, "indicators": {"quote": [{"close": [260.0, 265.2, 266.0, None]}]}}]}}
+
+    def handler(req):
+        sym = str(req.url)
+        if "%5ENSEI" in sym or "^NSEI" in sym:
+            return httpx.Response(200, json=nsei_payload)
+        return httpx.Response(200, json=bees_payload)
+
+    check_time = datetime(2025, 1, 9, 5, 0, tzinfo=timezone.utc)  # 10:30 IST on Jan 09 (Jan 09 not completed yet)
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        assert collect_india_public(path, client, lambda: check_time)
+
+    result = get_briefing(Response())
+    nifty_sessions = {m["symbol"]: m for m in result["markets"]}
+    assert nifty_sessions["NIFTY 50"]["latest"]["session"] == "2025-01-07"
+    assert nifty_sessions["NIFTY 50"]["latest"]["close"] == pytest.approx(24240.0)
+    assert nifty_sessions["NIFTYBEES"]["latest"]["close"] == pytest.approx(265.2)
+    assert result["etf_comparison"] is not None
+    assert result["etf_comparison"]["from"] == "2025-01-06"
+    assert result["etf_comparison"]["to"] == "2025-01-07"
+    assert result["etf_comparison"]["index_pct"] == pytest.approx(1.0)
+    assert result["etf_comparison"]["etf_pct"] == pytest.approx(2.0)
+    assert result["etf_comparison"]["difference_pp"] == pytest.approx(1.0)
+
+
+@pytest.mark.asyncio
+async def test_market_briefing_http_refresh_and_replay_e2e(briefing_app, monkeypatch):
+    from httpx import ASGITransport, AsyncClient
+    from backend.app.main import app
+
+    monkeypatch.setenv("APEX_BRIEFING_AUTO_REFRESH", "0")
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        empty_res = await client.get("/api/market-briefing")
+        assert empty_res.status_code == 200
+        assert {m["status"] for m in empty_res.json()["markets"]} == {"unavailable"}
+
+        bad_res = await client.get("/api/market-briefing?as_of=2099-01-01T00:00:00Z")
+        assert bad_res.status_code == 422
+
+        import backend.app.market_briefing as mb
+        async def fake_refresh(sqlite_path=None, use_postgres=False):
+            import_packet(briefing_app, packet(), T0)
+            return {"kraken": True, "india": True, "rbi": True}
+
+        monkeypatch.setattr(mb, "_run_public_refresh", fake_refresh)
+        ref = await client.post("/api/market-briefing/refresh")
+        assert ref.status_code == 200
+        body = ref.json()
+        assert body["sources_updated"] == {"kraken": True, "india": True, "rbi": True}
+        assert body["briefing"]["markets"][0]["latest"]["close"] == 101.0
+
+        replay = await client.get("/api/market-briefing", params={"as_of": T0.isoformat()})
+        assert replay.status_code == 200
+        assert replay.json()["replay"] is True
+        assert replay.json()["markets"][0]["latest"]["close"] == 101.0

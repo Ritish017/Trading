@@ -34,7 +34,9 @@
 .apex-brief-controls label:has([type=checkbox]) { display:flex; align-items:center; padding:8px 0; }
 .apex-brief input, .apex-brief button { min-width:0; padding:7px 10px; border:1px solid #506882; border-radius:6px; background:#15263b; color-scheme:dark; }
 .apex-brief button, .apex-brief summary { cursor:pointer; }
-.apex-brief a { color:#8ddcca; text-decoration:underline; }
+.apex-brief a { color:#8ddcca; text-decoration:underline; overflow-wrap:anywhere; }
 .apex-brief :focus-visible { outline:2px solid #8ddcca; outline-offset:2px; }
-.apex-brief table { table-layout:fixed; width:100%; margin:8px 0; text-align:left; }
+.apex-brief-table-wrap { overflow-x:auto; max-width:100%; }
+.apex-brief table { table-layout:fixed; width:100%; min-width:300px; margin:8px 0; text-align:left; }
 .apex-brief td, .apex-brief th { padding:4px; border-bottom:1px solid #38495d; overflow-wrap:anywhere; vertical-align:top; }
+.apex-brief li { overflow-wrap:anywhere; }

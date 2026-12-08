@@ -43,14 +43,16 @@ function MarketCard({ market }: { market: Market }) {
       }</p>
       <details>
         <summary>Source and calculation</summary>
-        <table>
-          <thead><tr><th scope="col">Close</th><th scope="col">Completed</th><th scope="col">Source</th></tr></thead>
-          <tbody>{[latest, previous].map((close) => close && <tr key={close.session}>
-            <td>{number(close.close)} {market.unit}</td>
-            <td><time dateTime={close.completed_at}>{close.completed_at.replace('T', ' ')} ({zone})</time></td>
-            <td><a href={close.url}>{close.source}</a><br />Received {close.received_at}</td>
-          </tr>)}</tbody>
-        </table>
+        <div className="apex-brief-table-wrap">
+          <table>
+            <thead><tr><th scope="col">Close</th><th scope="col">Completed</th><th scope="col">Source</th></tr></thead>
+            <tbody>{[latest, previous].map((close) => close && <tr key={close.session}>
+              <td>{number(close.close)} {market.unit}</td>
+              <td><time dateTime={close.completed_at}>{close.completed_at.replace('T', ' ')} ({zone})</time></td>
+              <td><a href={close.url}>{close.source}</a><br />Received {close.received_at}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>
         <p>Price change = (latest close ÷ earlier close − 1) × 100. Price basis {latest.basis ?? 'unspecified'}.</p>
       </details>
     </> : <p>Completed prices unavailable.</p>}
@@ -68,6 +70,8 @@ export default function MarketBriefing() {
   const [replayTime, setReplayTime] = useState('');
   const [query, setQuery] = useState('');
   const [onlyEtfs, setOnlyEtfs] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -84,9 +88,35 @@ export default function MarketBriefing() {
 
   function load(asOf: string) {
     setFailed(false);
+    setRefreshError(null);
     setData(null);
     setReplayTime(asOf);
     setAttempt((previous) => previous + 1);
+  }
+
+  async function refreshSources() {
+    if (refreshing) return;
+    setRefreshing(true);
+    setRefreshError(null);
+    try {
+      const response = await fetch('/api/market-briefing/refresh', { method: 'POST', cache: 'no-store' });
+      if (!response.ok) {
+        const err = await response.json().catch(() => ({}));
+        throw new Error(err.detail || `Refresh failed (HTTP ${response.status})`);
+      }
+      const payload = await response.json() as { briefing?: Briefing };
+      if (payload.briefing) {
+        setReplayTime('');
+        setFailed(false);
+        setData(payload.briefing);
+      } else {
+        load('');
+      }
+    } catch (error) {
+      setRefreshError(error instanceof Error ? error.message : 'Unable to refresh briefing sources.');
+    } finally {
+      setRefreshing(false);
+    }
   }
 
   const term = query.toLowerCase().trim();
@@ -106,8 +136,12 @@ export default function MarketBriefing() {
         onChange={(event) => setDate(event.target.value)} required /></label>
       <button type="submit">Show replay</button>
       {replayTime && <button type="button" onClick={() => load('')}>Return to latest</button>}
+      <button type="button" onClick={refreshSources} disabled={refreshing} aria-busy={refreshing}>
+        {refreshing ? 'Refreshing sources…' : 'Refresh sources'}
+      </button>
     </form>
-    {failed && <div role="alert">Briefing unavailable. <button onClick={() => load(replayTime)}>Try again</button></div>}
+    {refreshError && <div role="alert">Source refresh unavailable: {refreshError}</div>}
+    {failed && <div role="alert">Briefing unavailable. <button type="button" onClick={() => load(replayTime)}>Try again</button></div>}
     {!failed && !data && <p role="status">Loading market briefing…</p>}
     {data && <>
       {data.replay && <p role="status">Replay as of {data.as_of}</p>}

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { access } from 'node:fs/promises';
 import { basename, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -11,7 +12,9 @@ const { chromium, devices } = modulePath
   ? await import(pathToFileURL(resolve(modulePath, 'index.mjs')).href)
   : await import('playwright');
 const indiaDist = resolve(process.env.APEX_INDIA_DIST ?? 'frontend/dist');
-const cryptoDist = resolve(process.env.APEX_CRYPTO_DIST ?? 'crypto/dist');
+const cryptoDist = resolve(
+  process.env.APEX_CRYPTO_DIST ?? (existsSync(resolve('frontend/dist/crypto/index.html')) ? 'frontend/dist/crypto' : 'crypto/dist')
+);
 const origin = 'https://apex.test';
 const demoKey = 'playwright-demo-fixture';
 let browser;
@@ -166,11 +169,64 @@ for (const [viewport, options] of [['desktop', {}], ['mobile', devices['iPhone 1
       await page.getByRole('button', { name: 'Show replay' }).click();
       await page.getByRole('link', { name: 'Original announcement' }).waitFor();
       await page.getByText('Pending', { exact: false }).waitFor();
+      await page.getByRole('button', { name: 'Return to latest' }).click();
+      await page.getByRole('link', { name: 'Corrected announcement' }).waitFor();
       const fits = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
       assert(fits, 'Today should not overflow the viewport');
     }, options);
   });
 }
+
+test('Today refresh sources handles 503 failure cleanly and updates cards, ETF comparison, and breadth on success', async () => {
+  await withPage(async (page, state) => {
+    let failRefresh = true;
+    state.customHandler = async (route, request, url) => {
+      if (url.pathname === '/api/market-briefing/refresh' && request.method() === 'POST') {
+        if (failRefresh) {
+          await route.fulfill({ status: 503, json: { detail: 'Collector temporarily unavailable' } });
+          return true;
+        }
+        const populated = briefingFixture(false);
+        populated.markets[0] = {
+          symbol: 'NIFTY 50',
+          name: 'Nifty 50',
+          venue: 'NSE',
+          kind: 'index',
+          unit: 'points',
+          status: 'recent',
+          latest: { close: 25921.2, session: '2026-12-07', completed_at: '2026-12-07T15:30:00+05:30', quality: 'provider_reported', basis: 'unadjusted', source: 'Yahoo Finance', url: 'https://finance.yahoo.com/quote/%5ENSEI', received_at: '2026-12-07T15:31:00+05:30' },
+          previous: { close: 25698.9, session: '2026-12-04', completed_at: '2026-12-04T15:30:00+05:30', quality: 'provider_reported', basis: 'unadjusted', source: 'Yahoo Finance', url: 'https://finance.yahoo.com/quote/%5ENSEI', received_at: '2026-12-07T15:31:00+05:30' },
+          change_pct: 0.865,
+          next_close: '2026-12-08T15:30:00+05:30',
+        };
+        populated.etf_comparison = { from: '2026-12-03', to: '2026-12-04', etf_pct: 0.43, index_pct: 0.2, difference_pp: 0.23 };
+        populated.breadth = [
+          { session: '2026-12-07', universe: 'NIFTY 50', eligible: 50, advanced: 18, declined: 30, unchanged: 2, quality: 'imported', source: 'NSE', url: 'https://www.nseindia.com', received_at: '2026-12-07T16:00:00+05:30' },
+          { session: '2026-12-04', universe: 'NIFTY 50', eligible: 50, advanced: 24, declined: 24, unchanged: 2, quality: 'imported', source: 'NSE', url: 'https://www.nseindia.com', received_at: '2026-12-04T16:00:00+05:30' },
+        ];
+        await route.fulfill({ json: { refreshed_at: new Date().toISOString(), sources_updated: { kraken: true, india: true, rbi: true }, briefing: populated } });
+        return true;
+      }
+      return false;
+    };
+
+    await page.goto(origin + '/#today');
+    await page.getByRole('link', { name: 'Corrected announcement' }).waitFor();
+    const refreshBtn = page.getByRole('button', { name: 'Refresh sources', exact: true });
+    await refreshBtn.focus();
+    await page.keyboard.press('Enter');
+    await page.getByRole('alert').getByText(/Collector temporarily unavailable/).waitFor();
+    // Existing cards remain visible on failed refresh
+    await page.getByRole('link', { name: 'Corrected announcement' }).waitFor();
+
+    failRefresh = false;
+    await refreshBtn.click();
+    await page.getByText('25,921.2 points').first().waitFor();
+    await page.getByText(/NIFTYBEES and Nifty 50 from 2026-12-03 to 2026-12-04/).waitFor();
+    await page.getByText(/18 of 50 eligible instruments rose/).waitFor();
+    assert.equal(await page.getByRole('alert').count(), 0);
+  });
+});
 
 test('desktop workspace navigation saves and reloads preferences through the UI', async () => {
   await withPage(async (page) => {
@@ -951,6 +1007,12 @@ test('browser reaches real local FastAPI readiness and simulated feed through Vi
       assert.equal(briefing.status(), 200);
       assert.equal((await briefing.json()).markets.length, 3);
       await page.getByRole('heading', { name: 'Previous scenarios' }).waitFor();
+      const refreshPromise = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/market-briefing/refresh');
+      await page.getByRole('button', { name: 'Refresh sources', exact: true }).click();
+      const refreshRes = await refreshPromise;
+      assert.equal(refreshRes.status(), 200);
+      const refreshedJson = await refreshRes.json();
+      assert.equal(refreshedJson.briefing.markets.length, 3);
     } finally {
       await page.close();
     }

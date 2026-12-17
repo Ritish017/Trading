@@ -1,0 +1,257 @@
+{
+  "mode": "HISTORICAL_ONLY",
+  "symbol": "ETHUSDT",
+  "source": "Binance spot",
+  "currency": "USDT",
+  "capital": 10000,
+  "bars": 1000,
+  "cost_bps": 15,
+  "start": 1796565600,
+  "end": 1797465600,
+  "cash_pct": 0,
+  "base": {
+    "net_pct": -0.6935787015035055,
+    "max_drawdown_pct": 1.0899252124209835,
+    "closed": 12,
+    "open_qty": 0.7335100000000001,
+    "halted": false,
+    "wins": 2,
+    "realized": -73.09316713394946,
+    "net_cash": -69.35787015035055,
+    "matched_hold_pct": -0.4355292079320004
+  },
+  "double_cost": {
+    "net_pct": -1.077741504528984,
+    "max_drawdown_pct": 1.3533509250831743,
+    "closed": 12,
+    "open_qty": 0.7298,
+    "halted": false,
+    "wins": 2,
+    "realized": -108.52199110889705,
+    "net_cash": -107.7741504528984,
+    "matched_hold_pct": -0.46418139264900027
+  },
+  "delayed_double_cost": {
+    "net_pct": -1.10954039713399,
+    "max_drawdown_pct": 1.4762988723082904,
+    "closed": 12,
+    "open_qty": 0.72814,
+    "halted": false,
+    "wins": 2,
+    "realized": -109.55302553939873,
+    "net_cash": -110.95403971339901,
+    "matched_hold_pct": -0.46418139264900027
+  },
+  "windows": [
+    {
+      "start": 1796790600,
+      "end": 1797015600,
+      "base": {
+        "net_pct": -0.07831055335199011,
+        "max_drawdown_pct": 0.679957386602803,
+        "closed": 4,
+        "open_qty": 0,
+        "halted": false,
+        "wins": 1,
+        "realized": -7.831055335198471,
+        "net_cash": -7.831055335199011,
+        "matched_hold_pct": 0.17098447656700133
+      },
+      "stress": {
+        "net_pct": -0.19777002130002552,
+        "max_drawdown_pct": 0.7673589393725755,
+        "closed": 4,
+        "open_qty": 0,
+        "halted": false,
+        "wins": 1,
+        "realized": -19.777002130002074,
+        "net_cash": -19.77700213000255,
+        "matched_hold_pct": 0.14051581047600153
+      }
+    },
+    {
+      "start": 1797015600,
+      "end": 1797240600,
+      "base": {
+        "net_pct": -0.37926059326049977,
+        "max_drawdown_pct": 0.5499655807660764,
+        "closed": 5,
+        "open_qty": 0,
+        "halted": false,
+        "wins": 1,
+        "realized": -37.92605932604965,
+        "net_cash": -37.92605932604997,
+        "matched_hold_pct": 0.10372452611499905
+      },
+      "stress": {
+        "net_pct": -0.5273595010799936,
+        "max_drawdown_pct": 0.6675966779043585,
+        "closed": 5,
+        "open_qty": 0,
+        "halted": false,
+        "wins": 1,
+        "realized": -52.73595010799909,
+        "net_cash": -52.73595010799936,
+        "matched_hold_pct": 0.07345911121500052
+      }
+    },
+    {
+      "start": 1797240600,
+      "end": 1797465600,
+      "base": {
+        "net_pct": 0.03762795727599855,
+        "max_drawdown_pct": 0.033643680664985354,
+        "closed": 0,
+        "open_qty": 0.7389100000000001,
+        "halted": false,
+        "wins": 0,
+        "realized": 0,
+        "net_cash": 3.7627957275998547,
+        "matched_hold_pct": -0.7446184371014986
+      },
+      "stress": {
+        "net_pct": 0.00756048663199671,
+        "max_drawdown_pct": 0.06349814203000514,
+        "closed": 0,
+        "open_qty": 0.7378100000000001,
+        "halted": false,
+        "wins": 0,
+        "realized": 0,
+        "net_cash": 0.756048663199671,
+        "matched_hold_pct": -0.7723417245209987
+      }
+    }
+  ],
+  "direction_only_diagnostics": {
+    "EMA_GOLDEN_CROSS": {
+      "net_pct": -0.894200450260485,
+      "closed": 11,
+      "open_qty": 0,
+      "max_drawdown_pct": 1.1779213472112526
+    },
+    "SUPERTREND_PROXY": {
+      "net_pct": -1.444909375301029,
+      "closed": 24,
+      "open_qty": 0,
+      "max_drawdown_pct": 1.7761561124548075
+    },
+    "ADX_TREND_STRENGTH": {
+      "net_pct": -0.37573198478501046,
+      "closed": 9,
+      "open_qty": 0.73543,
+      "max_drawdown_pct": 0.9308258169140604
+    },
+    "EMA_PULLBACK": {
+      "net_pct": -1.0131900652310288,
+      "closed": 11,
+      "open_qty": 0,
+      "max_drawdown_pct": 1.205908859609972
+    },
+    "MOVING_AVERAGE_MOMENTUM_STACK": {
+      "net_pct": -0.32282750521200887,
+      "closed": 2,
+      "open_qty": 0,
+      "max_drawdown_pct": 0.6770706273887317
+    },
+    "VWAP_MOMENTUM": {
+      "net_pct": -0.7426380406620026,
+      "closed": 5,
+      "open_qty": 0,
+      "max_drawdown_pct": 1.030653070741494
+    },
+    "MACD_CROSSOVER": {
+      "net_pct": -1.7009782544145646,
+      "closed": 25,
+      "open_qty": 0,
+      "max_drawdown_pct": 2.031287944266158
+    },
+    "RSI_MOMENTUM": {
+      "net_pct": -1.4147184983964722,
+      "closed": 22,
+      "open_qty": 0.7277600000000001,
+      "max_drawdown_pct": 1.8319028382313807
+    },
+    "ROC_MOMENTUM": {
+      "net_pct": -0.8121320134064969,
+      "closed": 6,
+      "open_qty": 0,
+      "max_drawdown_pct": 1.099679573274559
+    },
+    "RSI_OVERSOLD_REVERSAL": {
+      "net_pct": -0.20764356074102208,
+      "closed": 4,
+      "open_qty": 0.6879400000000001,
+      "max_drawdown_pct": 1.2130186876624371
+    },
+    "BOLLINGER_MEAN_REVERSION": {
+      "net_pct": -0.44754113516052296,
+      "closed": 13,
+      "open_qty": 0,
+      "max_drawdown_pct": 0.9065301508775825
+    },
+    "VWAP_MEAN_REVERSION": {
+      "net_pct": -0.13486068021300035,
+      "closed": 2,
+      "open_qty": 0.69235,
+      "max_drawdown_pct": 1.0892523326199166
+    },
+    "BOLLINGER_SQUEEZE": {
+      "net_pct": -0.9467147792534547,
+      "closed": 7,
+      "open_qty": 0,
+      "max_drawdown_pct": 1.2940891596251336
+    },
+    "ORB_BREAKOUT": {
+      "net_pct": -0.9975815122415077,
+      "closed": 7,
+      "open_qty": 0,
+      "max_drawdown_pct": 1.344777505800332
+    },
+    "DONCHIAN_BREAKOUT": {
+      "net_pct": -0.957696832771493,
+      "closed": 7,
+      "open_qty": 0.72797,
+      "max_drawdown_pct": 1.1117382018178135
+    },
+    "PREVIOUS_DAY_BREAKOUT": {
+      "net_pct": -0.8606352522889993,
+      "closed": 3,
+      "open_qty": 0,
+      "max_drawdown_pct": 1.1509018058265652
+    },
+    "RVOL_SURGE": {
+      "net_pct": -0.4538938123954894,
+      "closed": 8,
+      "open_qty": 0.73167,
+      "max_drawdown_pct": 0.9031961090838814
+    },
+    "VOLUME_BREAKOUT_CONFIRMATION": {
+      "net_pct": -0.4705350505690098,
+      "closed": 5,
+      "open_qty": 0.73155,
+      "max_drawdown_pct": 0.917114086275328
+    },
+    "PRICE_VOLUME_DIVERGENCE": {
+      "net_pct": -0.03246526539100181,
+      "closed": 8,
+      "open_qty": 0.7404700000000001,
+      "max_drawdown_pct": 0.6413761407987884
+    },
+    "ATR_VOLATILITY_EXPANSION": {
+      "net_pct": -0.6525829164300001,
+      "closed": 3,
+      "open_qty": 0,
+      "max_drawdown_pct": 0.6841595287364277
+    }
+  },
+  "flags": [
+    "SMALL_SAMPLE",
+    "NONPOSITIVE_RETURN",
+    "FAILED_MATCHED_HOLD",
+    "WEAK_WINDOW",
+    "RESIDUAL_INVENTORY"
+  ],
+  "disposition": "HOLD",
+  "live_allowed": false,
+  "input_sha256": "209c03bb258a05161c02c4292139afb22475adb5d73b0ccf1bbd8748cb91c306"
+}

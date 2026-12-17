@@ -42,5 +42,15 @@ def replay(dataset: str) -> dict:
     return run(json.loads(paths[dataset].read_bytes()))
 
 
+@mcp.tool()
+def evaluate_history(dataset: str) -> dict:
+    """Check costs, delays, stability and matched exposure for local spot bars."""
+    from evaluation import evaluate
+    paths = {p.name:p for p in INBOX.glob("*.bars.json") if not p.is_symlink()}
+    if dataset not in paths:
+        raise ValueError("Unknown dataset")
+    return evaluate(json.loads(paths[dataset].read_bytes()))
+
+
 if __name__ == '__main__':
     mcp.run(transport='stdio')

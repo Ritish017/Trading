@@ -66,14 +66,14 @@ def validate(data):
             raise ValueError('Inconsistent OHLC')
 
 
-def simulate(data, decisions, stress):
+def simulate(data, decisions, stress, decide=consensus):
     cost = data['cost_bps'] * stress / 10000
     cash = peak = data['capital']
     qty = drawdown = 0
     halted = False
     fills = []
     for i, b in enumerate(data['bars']):
-        buy, sell = consensus(decisions[i-1]) if i else (False, False)
+        buy, sell = decide(decisions[i-1]) if i else (False, False)
         price = b['open']
         if qty and (sell or halted):
             cash += qty * price * (1-cost)
@@ -87,7 +87,7 @@ def simulate(data, decisions, stress):
                 before = cash
                 cash -= price * qty * (1+cost)
                 fills.append(dict(time=b['time'], side='BUY', price=price, qty=qty,
-                                  evidence=sorted(decisions[i-1])))
+                                  evidence=sorted(decisions[i-1]) if isinstance(decisions[i-1], dict) else []))
         equity = cash + qty * b['close'] * (1-cost)
         peak = max(peak, equity)
         drawdown = max(drawdown, 1-equity/peak)

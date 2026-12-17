@@ -60,3 +60,11 @@ Long spot, long futures and purchased calls use bullish votes. Purchased puts re
 References:
 - https://www.nseindia.com/companies-listing/corporate-filings-announcements
 - https://rbi.org.in/pressreleases_rss.xml
+
+## Historical screen, 17 December 2026
+
+Run python tools/apex_lab/reproduce.py from the root for the fixed public Binance spot sample where the provider is available. Run python tools/apex_lab/evaluation.py PATH for a 400–1500 bar local spot file. The MCP equivalent is evaluate_history(dataset). Run python -m unittest discover -s tools/apex_lab to include the lab tests.
+
+The two JSON reports in this directory summarize Binance 15-minute candles from Dec 6 at 14:00 UTC through Dec 17 at 00:00 UTC exclusive. Each uses its own 10,000 USDT virtual account, up to 10% allocated at entry and 15 bps per side as an illustrative all-in cost. This is a model assumption. Stress doubles it and the delayed case also shifts signals back one extra bar before execution. Each account finishes with an open position marked at the last close less exit cost. No real fills. Compare to cash and a 10% allocation held throughout with the same fees. Both samples lost value. Each posted a loss in two of three non-overlapping double-cost windows after 250 warm-up bars. Keep both on HOLD.
+
+Single-rule diagnostics trade the rule's long direction and exit on its short direction. They are exploratory comparisons, not official strategy-specific exits. Common India session logic still applies. No news, order depth, futures or options are represented in these samples. Windows reuse earlier bars as indicator history and start flat. These are retrospective checks, not independent forward validation. A passing screen never activates live orders. Avoid picking winners on this sample.

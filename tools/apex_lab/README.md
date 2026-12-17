@@ -68,3 +68,17 @@ Run python tools/apex_lab/reproduce.py from the root for the fixed public Binanc
 The two JSON reports in this directory summarize Binance 15-minute candles from Dec 6 at 14:00 UTC through Dec 17 at 00:00 UTC exclusive. Each uses its own 10,000 USDT virtual account, up to 10% allocated at entry and 15 bps per side as an illustrative all-in cost. This is a model assumption. Stress doubles it and the delayed case also shifts signals back one extra bar before execution. Each account finishes with an open position marked at the last close less exit cost. No real fills. Compare to cash and a 10% allocation held throughout with the same fees. Both samples lost value. Each posted a loss in two of three non-overlapping double-cost windows after 250 warm-up bars. Keep both on HOLD.
 
 Single-rule diagnostics trade the rule's long direction and exit on its short direction. They are exploratory comparisons, not official strategy-specific exits. Common India session logic still applies. No news, order depth, futures or options are represented in these samples. Windows reuse earlier bars as indicator history and start flat. These are retrospective checks, not independent forward validation. A passing screen never activates live orders. Avoid picking winners on this sample.
+
+## Extended spot comparison, 17 December 2026
+
+Run python tools/apex_lab/extended.py for the fixed Binance sample or python tools/apex_lab/comparison.py FILE1 FILE2 for non-overlapping blocks from one spot instrument. MCP compare_policies takes a single local dataset basename. The tracked *.comparison.json reports used Binance public candles via the connector and cached registry votes generated with the same 250-bar trailing window. The rerun script needs network access. Compare input digests before comparing metrics.
+
+Each pair has six earlier blocks of 1,000 candles from Oct 5 02:00 UTC to Dec 6 14:00 UTC exclusive. Both models initialize flat, reserve 200 bars per block for warm-up and first execute at bar 201. The trend variant requires the prior close above EMA200 and exits on opposing votes, a close below a ratcheting three-ATR stop or 24 held bars. Exits use the next open. Slow also delays strategy decisions by one bar. The shared drawdown guard remains active. Gross, base and expensive assume 0, 15 and 30 basis points per side respectively. Mean account returns are arithmetic averages across reset portfolios, never cumulative returns. The hold reference allocates 10% once. Remaining positions use a closing mark less costs.
+
+Both policies remain research only. The original had zero positive base blocks. Trend had one positive ETH block and none for BTC. Neither had any positive double-cost blocks. The series overlap across assets, capture a declining market and exclude depth and news. These comparisons cannot validate live profitability.
+
+For authorized 15-minute NSE equity V3 exports from Upstox, use:
+    python tools/apex_lab/india_import.py export.json "NSE_EQ|INE002A01018" 15 equity.bars.json
+    python tools/apex_lab/comparison.py equity.bars.json
+
+The example cost is illustrative. Supply the correct ISIN, corporate-action basis, verified session dates and costs. Import accepts regular weekday sessions only. Entire missing days cannot be detected. Overnight holdings are allowed. No derivatives or intraday square-off assumptions. No credentials are stored. Source https://upstox.com/developer/api-documentation/v3/get-historical-candle-data/

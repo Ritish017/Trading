@@ -66,28 +66,58 @@ def validate(data):
             raise ValueError('Inconsistent OHLC')
 
 
-def simulate(data, decisions, stress, decide=consensus):
+def trend_features(bars):
+    """Causal EMA(200) and Wilder-style ATR(14), initialized at the first bar."""
+    ema, atr = [], []
+    prev = avg = bars[0]['close']
+    vol = bars[0]['high'] - bars[0]['low']
+    for b in bars:
+        avg += (b['close'] - avg)*2/201
+        tr = max(b['high'], prev) - min(b['low'], prev)
+        vol += (tr-vol)/14
+        ema.append(avg)
+        atr.append(vol)
+        prev = b['close']
+    return ema, atr
+
+
+def simulate(data, decisions, stress, decide=consensus, *, trend=False, delay=0):
     cost = data['cost_bps'] * stress / 10000
     cash = peak = data['capital']
     qty = drawdown = 0
     halted = False
     fills = []
+    if trend:
+        ema, atr = trend_features(data['bars'])
     for i, b in enumerate(data['bars']):
-        buy, sell = decide(decisions[i-1]) if i else (False, False)
+        j = i - 1 - delay
+        buy, sell = decide(decisions[j]) if j >= 0 else (False, False)
+        reason = 'opposition'
+        if trend and j >= 0:
+            close = data['bars'][j]['close']
+            buy = buy and j >= 199 and close > ema[j]
+            if qty and j >= entered:
+                high_close = max(high_close, close)
+                stop = max(stop, high_close - 3*atr[j])
+                if close <= stop or j-entered+1 >= 24:
+                    sell = True
+                    reason = 'trail' if close <= stop else 'time'
         price = b['open']
         if qty and (sell or halted):
             cash += qty * price * (1-cost)
             fills.append(dict(time=b['time'], side='SELL', price=price, qty=qty,
-                              net=cash-before, reason='drawdown' if halted else 'opposition'))
+                              net=cash-before, reason='drawdown' if halted else reason))
             qty = 0
         elif buy and not qty and not halted:
             unit = data['unit']
             qty = math.floor(cash * 0.1 / (price * unit * (1+cost))) * unit
             if qty:
+                if trend:
+                    entered, high_close, stop = i, price, price - 3*atr[j]
                 before = cash
                 cash -= price * qty * (1+cost)
                 fills.append(dict(time=b['time'], side='BUY', price=price, qty=qty,
-                                  evidence=sorted(decisions[i-1]) if isinstance(decisions[i-1], dict) else []))
+                                  evidence=sorted(decisions[j]) if isinstance(decisions[j], dict) else []))
         equity = cash + qty * b['close'] * (1-cost)
         peak = max(peak, equity)
         drawdown = max(drawdown, 1-equity/peak)

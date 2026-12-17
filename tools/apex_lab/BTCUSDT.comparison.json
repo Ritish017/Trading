@@ -1,0 +1,924 @@
+{
+  "mode": "RETROSPECTIVE_ONLY",
+  "live_allowed": false,
+  "summary": {
+    "gross": {
+      "hold_pct": -0.810084212166667,
+      "original": {
+        "mean_pct": -0.20797591133333385,
+        "positive": 1,
+        "closed": 54,
+        "wins": 17,
+        "residual_blocks": 2,
+        "worst_drawdown": 1.176454480471567
+      },
+      "trend": {
+        "mean_pct": -0.1271252233333242,
+        "positive": 1,
+        "closed": 40,
+        "wins": 14,
+        "residual_blocks": 2,
+        "worst_drawdown": 0.44812837799996785
+      }
+    },
+    "base": {
+      "hold_pct": -0.8377433558423335,
+      "original": {
+        "mean_pct": -0.4858812679414996,
+        "positive": 0,
+        "closed": 54,
+        "wins": 9,
+        "residual_blocks": 2,
+        "worst_drawdown": 1.4099824455007681
+      },
+      "trend": {
+        "mean_pct": -0.3359340343310054,
+        "positive": 0,
+        "closed": 40,
+        "wins": 7,
+        "residual_blocks": 2,
+        "worst_drawdown": 0.6554283664350069
+      }
+    },
+    "expensive": {
+      "hold_pct": -0.8649979102051657,
+      "original": {
+        "mean_pct": -0.7621345491568251,
+        "positive": 0,
+        "closed": 54,
+        "wins": 5,
+        "residual_blocks": 2,
+        "worst_drawdown": 1.6698557987823714
+      },
+      "trend": {
+        "mean_pct": -0.5436420026870096,
+        "positive": 0,
+        "closed": 40,
+        "wins": 4,
+        "residual_blocks": 2,
+        "worst_drawdown": 0.8617091591230253
+      }
+    },
+    "slow": {
+      "hold_pct": -0.8649979102051657,
+      "original": {
+        "mean_pct": -0.757559892178313,
+        "positive": 0,
+        "closed": 54,
+        "wins": 4,
+        "residual_blocks": 2,
+        "worst_drawdown": 1.4066998184695256
+      },
+      "trend": {
+        "mean_pct": -0.5291402769649752,
+        "positive": 0,
+        "closed": 39,
+        "wins": 3,
+        "residual_blocks": 2,
+        "worst_drawdown": 0.9872727806539805
+      }
+    }
+  },
+  "blocks": [
+    {
+      "symbol": "BTCUSDT",
+      "first": 1791165600,
+      "trading_from": 1791345600,
+      "end": 1792065600,
+      "source": "Binance spot",
+      "currency": "USDT",
+      "capital": 10000,
+      "cost_bps": 15,
+      "bars": 1000,
+      "digest": "ccf15eba0cbe3239b25123f93c729eb514804fc3c1e01e7e9cf8206a05e30464",
+      "gross": {
+        "hold": -0.37664114400000065,
+        "cash": 0,
+        "original": {
+          "net_pct": -0.006192981000008313,
+          "max_drawdown_pct": 0.17909139242867633,
+          "closed": 9,
+          "open_qty": 0,
+          "halted": false,
+          "wins": 4,
+          "exit_reasons": {
+            "time": 0,
+            "trail": 0,
+            "drawdown": 0,
+            "opposition": 9
+          }
+        },
+        "trend": {
+          "net_pct": -0.10600944999999973,
+          "max_drawdown_pct": 0.1960268066128812,
+          "closed": 11,
+          "open_qty": 0,
+          "halted": false,
+          "wins": 3,
+          "exit_reasons": {
+            "time": 3,
+            "trail": 3,
+            "drawdown": 0,
+            "opposition": 5
+          }
+        }
+      },
+      "base": {
+        "hold": -0.4053837661600014,
+        "cash": 0,
+        "original": {
+          "net_pct": -0.2753510063769893,
+          "max_drawdown_pct": 0.2753521955904725,
+          "closed": 9,
+          "open_qty": 0,
+          "halted": false,
+          "wins": 2,
+          "exit_reasons": {
+            "time": 0,
+            "trail": 0,
+            "drawdown": 0,
+            "opposition": 9
+          }
+        },
+        "trend": {
+          "net_pct": -0.4342793609645401,
+          "max_drawdown_pct": 0.4342805481810319,
+          "closed": 11,
+          "open_qty": 0,
+          "halted": false,
+          "wins": 1,
+          "exit_reasons": {
+            "time": 3,
+            "trail": 3,
+            "drawdown": 0,
+            "opposition": 5
+          }
+        }
+      },
+      "expensive": {
+        "hold": -0.4340273100799986,
+        "cash": 0,
+        "original": {
+          "net_pct": -0.542943612972957,
+          "max_drawdown_pct": 0.5429447964119594,
+          "closed": 9,
+          "open_qty": 0,
+          "halted": false,
+          "wins": 1,
+          "exit_reasons": {
+            "time": 0,
+            "trail": 0,
+            "drawdown": 0,
+            "opposition": 9
+          }
+        },
+        "trend": {
+          "net_pct": -0.7605518529410271,
+          "max_drawdown_pct": 0.760553033389022,
+          "closed": 11,
+          "open_qty": 0,
+          "halted": false,
+          "wins": 1,
+          "exit_reasons": {
+            "time": 3,
+            "trail": 3,
+            "drawdown": 0,
+            "opposition": 5
+          }
+        }
+      },
+      "slow": {
+        "hold": -0.4340273100799986,
+        "cash": 0,
+        "original": {
+          "net_pct": -0.5018305363429842,
+          "max_drawdown_pct": 0.5018305363429842,
+          "closed": 9,
+          "open_qty": 0,
+          "halted": false,
+          "wins": 1,
+          "exit_reasons": {
+            "time": 0,
+            "trail": 0,
+            "drawdown": 0,
+            "opposition": 9
+          }
+        },
+        "trend": {
+          "net_pct": -0.6381148252369573,
+          "max_drawdown_pct": 0.6381148252369573,
+          "closed": 10,
+          "open_qty": 0,
+          "halted": false,
+          "wins": 1,
+          "exit_reasons": {
+            "time": 3,
+            "trail": 3,
+            "drawdown": 0,
+            "opposition": 4
+          }
+        }
+      }
+    },
+    {
+      "symbol": "BTCUSDT",
+      "first": 1792065600,
+      "trading_from": 1792245600,
+      "end": 1792965600,
+      "source": "Binance spot",
+      "currency": "USDT",
+      "capital": 10000,
+      "cost_bps": 15,
+      "bars": 1000,
+      "digest": "91a9c7379917dba6c892d1d24ec5a90effe07242fa9f1d3985d90632ac58269f",
+      "gross": {
+        "hold": -0.15006117400000066,
+        "cash": 0,
+        "original": {
+          "net_pct": -0.10148295299999832,
+          "max_drawdown_pct": 0.18805690030170297,
+          "closed": 7,
+          "open_qty": 0,
+          "halted": false,
+          "wins": 2,
+          "exit_reasons": {
+            "time": 0,
+            "trail": 0,
+            "drawdown": 0,
+            "opposition": 7
+          }
+        },
+        "trend": {
+          "net_pct": -0.01755182199998373,
+          "max_drawdown_pct": 0.09242301279899223,
+          "closed": 6,
+          "open_qty": 0,
+          "halted": false,
+          "wins": 3,
+          "exit_reasons": {
+            "time": 2,
+            "trail": 3,
+            "drawdown": 0,
+            "opposition": 1
+          }
+        }
+      },
+      "base": {
+        "hold": -0.17966511683750092,
+        "cash": 0,
+        "original": {
+          "net_pct": -0.310412214757505,
+          "max_drawdown_pct": 0.3667281110934062,
+          "closed": 7,
+          "open_qty": 0,
+          "halted": false,
+          "wins": 1,
+          "exit_reasons": {
+            "time": 0,
+            "trail": 0,
+            "drawdown": 0,
+            "opposition": 7
+          }
+        },
+        "trend": {
+          "net_pct": -0.19695214029948893,
+          "max_drawdown_pct": 0.20879490514206234,
+          "closed": 6,
+          "open_qty": 0,
+          "halted": false,
+          "wins": 2,
+          "exit_reasons": {
+            "time": 2,
+            "trail": 3,
+            "drawdown": 0,
+            "opposition": 1
+          }
+        }
+      },
+      "expensive": {
+        "hold": -0.2090495950689994,
+        "cash": 0,
+        "original": {
+          "net_pct": -0.5182728052570029,
+          "max_drawdown_pct": 0.544536585214972,
+          "closed": 7,
+          "open_qty": 0,
+          "halted": false,
+          "wins": 0,
+          "exit_reasons": {
+            "time": 0,
+            "trail": 0,
+            "drawdown": 0,
+            "opposition": 7
+          }
+        },
+        "trend": {
+          "net_pct": -0.37563524609602883,
+          "max_drawdown_pct": 0.37563524609602883,
+          "closed": 6,
+          "open_qty": 0,
+          "halted": false,
+          "wins": 1,
+          "exit_reasons": {
+            "time": 2,
+            "trail": 3,
+            "drawdown": 0,
+            "opposition": 1
+          }
+        }
+      },
+      "slow": {
+        "hold": -0.2090495950689994,
+        "cash": 0,
+        "original": {
+          "net_pct": -0.520871400286993,
+          "max_drawdown_pct": 0.5534948399176343,
+          "closed": 7,
+          "open_qty": 0,
+          "halted": false,
+          "wins": 0,
+          "exit_reasons": {
+            "time": 0,
+            "trail": 0,
+            "drawdown": 0,
+            "opposition": 7
+          }
+        },
+        "trend": {
+          "net_pct": -0.4570462364600125,
+          "max_drawdown_pct": 0.4570462364600125,
+          "closed": 6,
+          "open_qty": 0,
+          "halted": false,
+          "wins": 0,
+          "exit_reasons": {
+            "time": 2,
+            "trail": 2,
+            "drawdown": 0,
+            "opposition": 2
+          }
+        }
+      }
+    },
+    {
+      "symbol": "BTCUSDT",
+      "first": 1792965600,
+      "trading_from": 1793145600,
+      "end": 1793865600,
+      "source": "Binance spot",
+      "currency": "USDT",
+      "capital": 10000,
+      "cost_bps": 15,
+      "bars": 1000,
+      "digest": "2fc4a6ae69a9941e25f0d1757c6c109a8c977c63017115b917bd52d0c316d489",
+      "gross": {
+        "hold": -0.06802627000000086,
+        "cash": 0,
+        "original": {
+          "net_pct": -0.05517700799999581,
+          "max_drawdown_pct": 0.3307280736830842,
+          "closed": 13,
+          "open_qty": 0.012390000000000002,
+          "halted": false,
+          "wins": 6,
+          "exit_reasons": {
+            "time": 0,
+            "trail": 0,
+            "drawdown": 0,
+            "opposition": 13
+          }
+        },
+        "trend": {
+          "net_pct": 0.05142098400003903,
+          "max_drawdown_pct": 0.15695467819435427,
+          "closed": 8,
+          "open_qty": 0.012400000000000001,
+          "halted": false,
+          "wins": 4,
+          "exit_reasons": {
+            "time": 3,
+            "trail": 2,
+            "drawdown": 0,
+            "opposition": 3
+          }
+        }
+      },
+      "base": {
+        "hold": -0.09782202807199952,
+        "cash": 0,
+        "original": {
+          "net_pct": -0.47321010499498106,
+          "max_drawdown_pct": 0.6262908593959615,
+          "closed": 13,
+          "open_qty": 0.012320000000000001,
+          "halted": false,
+          "wins": 3,
+          "exit_reasons": {
+            "time": 0,
+            "trail": 0,
+            "drawdown": 0,
+            "opposition": 13
+          }
+        },
+        "trend": {
+          "net_pct": -0.218087565687497,
+          "max_drawdown_pct": 0.3656486709770146,
+          "closed": 8,
+          "open_qty": 0.012350000000000002,
+          "halted": false,
+          "wins": 2,
+          "exit_reasons": {
+            "time": 3,
+            "trail": 2,
+            "drawdown": 0,
+            "opposition": 3
+          }
+        }
+      },
+      "expensive": {
+        "hold": -0.127465942912,
+        "cash": 0,
+        "original": {
+          "net_pct": -0.8883941809489593,
+          "max_drawdown_pct": 0.9482421079256453,
+          "closed": 13,
+          "open_qty": 0.01225,
+          "halted": false,
+          "wins": 1,
+          "exit_reasons": {
+            "time": 0,
+            "trail": 0,
+            "drawdown": 0,
+            "opposition": 13
+          }
+        },
+        "trend": {
+          "net_pct": -0.48604572269698165,
+          "max_drawdown_pct": 0.5734053529955818,
+          "closed": 8,
+          "open_qty": 0.0123,
+          "halted": false,
+          "wins": 1,
+          "exit_reasons": {
+            "time": 3,
+            "trail": 2,
+            "drawdown": 0,
+            "opposition": 3
+          }
+        }
+      },
+      "slow": {
+        "hold": -0.127465942912,
+        "cash": 0,
+        "original": {
+          "net_pct": -0.8517724427599904,
+          "max_drawdown_pct": 0.9144401809559888,
+          "closed": 13,
+          "open_qty": 0.01225,
+          "halted": false,
+          "wins": 1,
+          "exit_reasons": {
+            "time": 0,
+            "trail": 0,
+            "drawdown": 0,
+            "opposition": 13
+          }
+        },
+        "trend": {
+          "net_pct": -0.5129499947659655,
+          "max_drawdown_pct": 0.6003419415539168,
+          "closed": 8,
+          "open_qty": 0.01229,
+          "halted": false,
+          "wins": 1,
+          "exit_reasons": {
+            "time": 2,
+            "trail": 3,
+            "drawdown": 0,
+            "opposition": 3
+          }
+        }
+      }
+    },
+    {
+      "symbol": "BTCUSDT",
+      "first": 1793865600,
+      "trading_from": 1794045600,
+      "end": 1794765600,
+      "source": "Binance spot",
+      "currency": "USDT",
+      "capital": 10000,
+      "cost_bps": 15,
+      "bars": 1000,
+      "digest": "874e0a61ea67f7b5df4b246ad7a78b5bc2c24ecc50c7637b590d955e024a5d64",
+      "gross": {
+        "hold": -1.5106414140000002,
+        "cash": 0,
+        "original": {
+          "net_pct": -0.2393870299999823,
+          "max_drawdown_pct": 0.284560022891589,
+          "closed": 9,
+          "open_qty": 0,
+          "halted": false,
+          "wins": 2,
+          "exit_reasons": {
+            "time": 0,
+            "trail": 0,
+            "drawdown": 0,
+            "opposition": 9
+          }
+        },
+        "trend": {
+          "net_pct": -0.09651817600000445,
+          "max_drawdown_pct": 0.1079797064948762,
+          "closed": 2,
+          "open_qty": 0,
+          "halted": false,
+          "wins": 0,
+          "exit_reasons": {
+            "time": 0,
+            "trail": 0,
+            "drawdown": 0,
+            "opposition": 2
+          }
+        }
+      },
+      "base": {
+        "hold": -1.5360142564319996,
+        "cash": 0,
+        "original": {
+          "net_pct": -0.5072719645550561,
+          "max_drawdown_pct": 0.5072719645550561,
+          "closed": 9,
+          "open_qty": 0,
+          "halted": false,
+          "wins": 0,
+          "exit_reasons": {
+            "time": 0,
+            "trail": 0,
+            "drawdown": 0,
+            "opposition": 9
+          }
+        },
+        "trend": {
+          "net_pct": -0.15609459531801262,
+          "max_drawdown_pct": 0.15609459531801262,
+          "closed": 2,
+          "open_qty": 0,
+          "halted": false,
+          "wins": 0,
+          "exit_reasons": {
+            "time": 0,
+            "trail": 0,
+            "drawdown": 0,
+            "opposition": 2
+          }
+        }
+      },
+      "expensive": {
+        "hold": -1.56130273257,
+        "cash": 0,
+        "original": {
+          "net_pct": -0.7737086120820136,
+          "max_drawdown_pct": 0.7737086120820136,
+          "closed": 9,
+          "open_qty": 0,
+          "halted": false,
+          "wins": 0,
+          "exit_reasons": {
+            "time": 0,
+            "trail": 0,
+            "drawdown": 0,
+            "opposition": 9
+          }
+        },
+        "trend": {
+          "net_pct": -0.21549180137999668,
+          "max_drawdown_pct": 0.21549180137999668,
+          "closed": 2,
+          "open_qty": 0,
+          "halted": false,
+          "wins": 0,
+          "exit_reasons": {
+            "time": 0,
+            "trail": 0,
+            "drawdown": 0,
+            "opposition": 2
+          }
+        }
+      },
+      "slow": {
+        "hold": -1.56130273257,
+        "cash": 0,
+        "original": {
+          "net_pct": -0.9669151708179724,
+          "max_drawdown_pct": 0.9669151708179724,
+          "closed": 9,
+          "open_qty": 0,
+          "halted": false,
+          "wins": 0,
+          "exit_reasons": {
+            "time": 0,
+            "trail": 0,
+            "drawdown": 0,
+            "opposition": 9
+          }
+        },
+        "trend": {
+          "net_pct": -0.24014870150098622,
+          "max_drawdown_pct": 0.24014870150098622,
+          "closed": 2,
+          "open_qty": 0,
+          "halted": false,
+          "wins": 0,
+          "exit_reasons": {
+            "time": 0,
+            "trail": 0,
+            "drawdown": 0,
+            "opposition": 2
+          }
+        }
+      }
+    },
+    {
+      "symbol": "BTCUSDT",
+      "first": 1794765600,
+      "trading_from": 1794945600,
+      "end": 1795665600,
+      "source": "Binance spot",
+      "currency": "USDT",
+      "capital": 10000,
+      "cost_bps": 15,
+      "bars": 1000,
+      "digest": "4765bc79e09cff239ebe2f7c701e94ff8e25a9533d31b730be2d353e6fb38491",
+      "gross": {
+        "hold": -0.46628556799999926,
+        "cash": 0,
+        "original": {
+          "net_pct": 0.06417191700001101,
+          "max_drawdown_pct": 0.5004625973181298,
+          "closed": 6,
+          "open_qty": 0,
+          "halted": false,
+          "wins": 2,
+          "exit_reasons": {
+            "time": 0,
+            "trail": 0,
+            "drawdown": 0,
+            "opposition": 6
+          }
+        },
+        "trend": {
+          "net_pct": -0.44812837799996785,
+          "max_drawdown_pct": 0.44812837799996785,
+          "closed": 7,
+          "open_qty": 0,
+          "halted": false,
+          "wins": 2,
+          "exit_reasons": {
+            "time": 2,
+            "trail": 3,
+            "drawdown": 0,
+            "opposition": 2
+          }
+        }
+      },
+      "base": {
+        "hold": -0.4949437868279985,
+        "cash": 0,
+        "original": {
+          "net_pct": -0.11569403420799151,
+          "max_drawdown_pct": 0.5290115246242011,
+          "closed": 6,
+          "open_qty": 0,
+          "halted": false,
+          "wins": 2,
+          "exit_reasons": {
+            "time": 0,
+            "trail": 0,
+            "drawdown": 0,
+            "opposition": 6
+          }
+        },
+        "trend": {
+          "net_pct": -0.6554283664350069,
+          "max_drawdown_pct": 0.6554283664350069,
+          "closed": 7,
+          "open_qty": 0,
+          "halted": false,
+          "wins": 1,
+          "exit_reasons": {
+            "time": 2,
+            "trail": 3,
+            "drawdown": 0,
+            "opposition": 2
+          }
+        }
+      },
+      "expensive": {
+        "hold": -0.5231925493079977,
+        "cash": 0,
+        "original": {
+          "net_pct": -0.29464484239599686,
+          "max_drawdown_pct": 0.5572119671914733,
+          "closed": 6,
+          "open_qty": 0,
+          "halted": false,
+          "wins": 2,
+          "exit_reasons": {
+            "time": 0,
+            "trail": 0,
+            "drawdown": 0,
+            "opposition": 6
+          }
+        },
+        "trend": {
+          "net_pct": -0.8617091591230253,
+          "max_drawdown_pct": 0.8617091591230253,
+          "closed": 7,
+          "open_qty": 0,
+          "halted": false,
+          "wins": 0,
+          "exit_reasons": {
+            "time": 2,
+            "trail": 3,
+            "drawdown": 0,
+            "opposition": 2
+          }
+        }
+      },
+      "slow": {
+        "hold": -0.5231925493079977,
+        "cash": 0,
+        "original": {
+          "net_pct": -0.40454655197700307,
+          "max_drawdown_pct": 0.6664726619799,
+          "closed": 6,
+          "open_qty": 0,
+          "halted": false,
+          "wins": 1,
+          "exit_reasons": {
+            "time": 0,
+            "trail": 0,
+            "drawdown": 0,
+            "opposition": 6
+          }
+        },
+        "trend": {
+          "net_pct": -0.9872727806539805,
+          "max_drawdown_pct": 0.9872727806539805,
+          "closed": 7,
+          "open_qty": 0,
+          "halted": false,
+          "wins": 0,
+          "exit_reasons": {
+            "time": 2,
+            "trail": 2,
+            "drawdown": 0,
+            "opposition": 3
+          }
+        }
+      }
+    },
+    {
+      "symbol": "BTCUSDT",
+      "first": 1795665600,
+      "trading_from": 1795845600,
+      "end": 1796565600,
+      "source": "Binance spot",
+      "currency": "USDT",
+      "capital": 10000,
+      "cost_bps": 15,
+      "bars": 1000,
+      "digest": "1f55d4016b3c21cd84814d7ca0baf0c3f182d9f9e7b9381821b41e43cd468f93",
+      "gross": {
+        "hold": -2.288849703000001,
+        "cash": 0,
+        "original": {
+          "net_pct": -0.9097874130000294,
+          "max_drawdown_pct": 1.176454480471567,
+          "closed": 10,
+          "open_qty": 0.021310000000000003,
+          "halted": false,
+          "wins": 1,
+          "exit_reasons": {
+            "time": 0,
+            "trail": 0,
+            "drawdown": 0,
+            "opposition": 10
+          }
+        },
+        "trend": {
+          "net_pct": -0.14596449800002853,
+          "max_drawdown_pct": 0.3380893784572292,
+          "closed": 6,
+          "open_qty": 0.021480000000000003,
+          "halted": false,
+          "wins": 2,
+          "exit_reasons": {
+            "time": 1,
+            "trail": 1,
+            "drawdown": 0,
+            "opposition": 4
+          }
+        }
+      },
+      "base": {
+        "hold": -2.3126311807245012,
+        "cash": 0,
+        "original": {
+          "net_pct": -1.2333482827564746,
+          "max_drawdown_pct": 1.4099824455007681,
+          "closed": 10,
+          "open_qty": 0.021220000000000003,
+          "halted": false,
+          "wins": 1,
+          "exit_reasons": {
+            "time": 0,
+            "trail": 0,
+            "drawdown": 0,
+            "opposition": 10
+          }
+        },
+        "trend": {
+          "net_pct": -0.35476217728148685,
+          "max_drawdown_pct": 0.5013571184744992,
+          "closed": 6,
+          "open_qty": 0.021410000000000002,
+          "halted": false,
+          "wins": 1,
+          "exit_reasons": {
+            "time": 1,
+            "trail": 1,
+            "drawdown": 0,
+            "opposition": 4
+          }
+        }
+      },
+      "expensive": {
+        "hold": -2.334949331291998,
+        "cash": 0,
+        "original": {
+          "net_pct": -1.5548432412840207,
+          "max_drawdown_pct": 1.6698557987823714,
+          "closed": 10,
+          "open_qty": 0.021120000000000003,
+          "halted": false,
+          "wins": 1,
+          "exit_reasons": {
+            "time": 0,
+            "trail": 0,
+            "drawdown": 0,
+            "opposition": 10
+          }
+        },
+        "trend": {
+          "net_pct": -0.5624182338849981,
+          "max_drawdown_pct": 0.6786002659898371,
+          "closed": 6,
+          "open_qty": 0.02134,
+          "halted": false,
+          "wins": 1,
+          "exit_reasons": {
+            "time": 1,
+            "trail": 1,
+            "drawdown": 0,
+            "opposition": 4
+          }
+        }
+      },
+      "slow": {
+        "hold": -2.334949331291998,
+        "cash": 0,
+        "original": {
+          "net_pct": -1.2994232508849346,
+          "max_drawdown_pct": 1.4066998184695256,
+          "closed": 10,
+          "open_qty": 0.02143,
+          "halted": false,
+          "wins": 1,
+          "exit_reasons": {
+            "time": 0,
+            "trail": 0,
+            "drawdown": 0,
+            "opposition": 10
+          }
+        },
+        "trend": {
+          "net_pct": -0.33930912317194917,
+          "max_drawdown_pct": 0.4127726829188272,
+          "closed": 6,
+          "open_qty": 0.021640000000000003,
+          "halted": false,
+          "wins": 1,
+          "exit_reasons": {
+            "time": 1,
+            "trail": 1,
+            "drawdown": 0,
+            "opposition": 4
+          }
+        }
+      }
+    }
+  ]
+}

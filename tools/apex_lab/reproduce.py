@@ -6,12 +6,12 @@ from evaluation import evaluate
 END = 1797465600000
 
 
-def dataset(symbol):
+def dataset(symbol, end=END):
     url = ('https://api.binance.com/api/v3/klines?interval=15m&limit=1000'
-           f'&symbol={symbol}&endTime={END-1}')
+           f'&symbol={symbol}&endTime={end-1}')
     with urlopen(url, timeout=20) as response:
         rows = json.load(response)
-    if len(rows) != 1000 or rows[-1][6] != END-1:
+    if len(rows) != 1000 or rows[-1][6] != end-1:
         raise ValueError('Incomplete historical sample')
     bars = [dict(time=r[0]//1000,open=float(r[1]),high=float(r[2]),low=float(r[3]),
                  close=float(r[4]),volume=float(r[5])) for r in rows]

@@ -52,5 +52,15 @@ def evaluate_history(dataset: str) -> dict:
     return evaluate(json.loads(paths[dataset].read_bytes()))
 
 
+@mcp.tool()
+def compare_policies(dataset: str) -> dict:
+    """Compare the original and trend-filtered spot policies on local history."""
+    from comparison import compare
+    paths = {p.name:p for p in INBOX.glob("*.bars.json") if not p.is_symlink()}
+    if dataset not in paths:
+        raise ValueError("Unknown dataset")
+    return compare(json.loads(paths[dataset].read_bytes()))
+
+
 if __name__ == '__main__':
     mcp.run(transport='stdio')

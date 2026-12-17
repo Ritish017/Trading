@@ -97,6 +97,9 @@ def simulate(data, decisions, stress):
 
 
 def run(data):
+    if "contract" in data or "books" in data:
+        from execution import replay_depth
+        return replay_depth(data)
     validate(data)
     bars = data['bars']
     decisions = [votes(bars[max(0,i-249):i+1]) if i >= 19 else {} for i in range(len(bars))]
@@ -114,7 +117,7 @@ def refresh():
         try:
             raw = path.read_bytes()
             digest = hashlib.sha256(raw).hexdigest()
-            if target.exists() and json.loads(target.read_text()).get('sha256') == digest:
+            if target.exists() and b'"books"' not in raw and json.loads(target.read_text()).get('sha256') == digest:
                 continue
             result = dict(run(json.loads(raw)), sha256=digest)
         except Exception as error:

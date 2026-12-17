@@ -25,7 +25,9 @@ def reports() -> list[dict]:
         if record.get('sha256') != hashlib.sha256(path.read_bytes()).hexdigest():
             output.append({'dataset': path.name, 'status': 'STALE_OR_REJECTED'})
             continue
-        for k in ('base', 'double_cost'):
+        for k in ('base', 'double_cost', 'stress'):
+            if k not in record:
+                continue
             record[k].pop('fills')
         output.append(record)
     return output

@@ -38,3 +38,25 @@ References:
 - https://papers.ssrn.com/sol3/papers.cfm?abstract_id=2308659
 - https://antigravity.google/docs/build-plugins/
 - https://developers.openai.com/codex/mcp/
+
+## News and derivatives depth replay
+
+Run from tools/apex_lab in the configured environment:
+
+    python -m unittest discover -v
+    python -c "from test_execution import fixture; from lab import run; print(run(fixture()))"
+    python rbi.py
+
+The last command polls RBI public press releases every 180 seconds. Run it separately, where permitted. It stores first receipt timestamps and successful poll times locally. The initial poll can trigger a blackout from older releases. Capture is forward only. The fixture is a schema example with invented data, not a trading result. The unpatched registry may find no qualifying signal.
+
+Use lab.py or MCP replay with a *.bars.json dataset containing the same additional fields as test_execution.fixture(). Use completed underlying OHLCV bars in Unix seconds, and full book snapshots for ONE instrument. All other times are Unix milliseconds. Label the instrument with its exact contract ID. Use monotonically consecutive snapshot numbers and strict receipt ordering. Depth rows are [integer price ticks, integer available lots]. The monetary value per tick per lot is tick times multiplier. Supply the correct currency and point value including lot size. For futures include margin_per_lot on every snapshot. For calls and puts supply strike. Set exit_ms before expiry_ms with adequate room for delivery and expiry rules. The simulator rejects expired snapshots. It never settles positions or rolls them automatically.
+
+Provide news_heartbeats_ms from successful coverage polls, news entries with symbol (underlying or *), headline, source, published_ms, received_ms and impact (high, unknown, normal). Enter the time the item became available to this system, never just the article date. With rbi_only true, the local RBI poll history replaces heartbeat inputs and adds releases as unknown impact. RBI alone cannot cover company, commodity or crypto risks. It is an experiment, not comprehensive coverage. An absent heartbeat for over five minutes or a high/unknown event received in the last 30 minutes blocks entries. Existing exits continue. Ordinary bar-only and Kraken OHLC replays do not use this filter.
+
+Base and stress simulate 100 and 500 ms delays, respectively, with normal and doubled all-in fees. Spread and visible price impact are already modeled, so exclude them from cost_bps here. IOC orders sweep up to two ticks beyond the initial best price and cancel unfilled quantity. Entries require spread <=50 bps. Quotes delayed above one second, gaps and crossed books invalidate the replay. Liquidity can disappear. There is no queue model or exchange connectivity. The signal assumes underlying bars are available immediately at close. Market depth is sampled for execution only. No high-frequency signal claim.
+
+Long spot, long futures and purchased calls use bullish votes. Purchased puts reverse underlying votes. Single-leg only. No option writing, short futures, exercise, delivery, portfolio offsets, funding or clearing margin calculation. Futures budget uses the greater of full notional with costs and supplied margin. P&L marks residual inventory to top bid with modeled exit fees, which can overstate liquidation value. Check open_lots, pending and exit_unresolved before interpreting marked_net. Never count a pending exit as a fill. Independent simulations have no cross-account risk management.
+
+References:
+- https://www.nseindia.com/companies-listing/corporate-filings-announcements
+- https://rbi.org.in/pressreleases_rss.xml

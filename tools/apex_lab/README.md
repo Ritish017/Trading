@@ -82,3 +82,7 @@ For authorized 15-minute NSE equity V3 exports from Upstox, use:
     python tools/apex_lab/comparison.py equity.bars.json
 
 The example cost is illustrative. Supply the correct ISIN, corporate-action basis, verified session dates and costs. Import accepts regular weekday sessions only. Entire missing days cannot be detected. Overnight holdings are allowed. No derivatives or intraday square-off assumptions. No credentials are stored. Source https://upstox.com/developer/api-documentation/v3/get-historical-candle-data/
+
+### Indian daily screen
+
+Run `python tools/apex_lab/daily.py DIRECTORY` with the five lower-case daily CSVs for NIFTYBEES, GOLDBEES, RELIANCE, INFY and SBIN from [EOD2](https://github.com/BennyThadikaran/eod2_data/tree/747177e52eebf0c12e1f0e4fff4f3fde6fad36b7/daily). The screen uses 2021 for warmup and evaluates 2022 through 4 December 2026. Each symbol starts independently at INR 100,000. Base cost is 15 bps per side, double is 30 and slow adds another session of execution delay at 30. These are illustrative costs. Compare with cash and the hold benchmark. Daily bars cannot test intraday execution. Selected survivors, corporate action adjustments and missing dividends limit interpretation. No live recommendation or deployment decision follows from this screen.

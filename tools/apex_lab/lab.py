@@ -17,11 +17,11 @@ INBOX = ROOT / 'scratch' / 'apex-lab'
 MARKETS = ('equity', 'crypto', 'commodity')
 
 
-def votes(bars):
-    features = dependency_engine.compute_context(bars, timeframe='15m').feature_vector
+def votes(bars, timeframe='15m'):
+    features = dependency_engine.compute_context(bars, timeframe=timeframe).feature_vector
     result = {}
     for s in registry_manager.list_enabled():
-        if len(bars) < s.min_candles or '15m' not in s.requirements.supported_timeframes:
+        if len(bars) < s.min_candles or timeframe not in s.requirements.supported_timeframes:
             continue
         def passes(rules):
             return bool(rules) and all(r.condition_fn(features) == True for r in rules)

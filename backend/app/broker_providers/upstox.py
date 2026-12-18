@@ -1,3 +1,4 @@
+import os
 import logging
 import asyncio
 from typing import List, Dict, Any, Optional, Callable, Awaitable
@@ -35,6 +36,17 @@ class UpstoxProvider(MarketDataProvider):
 
         try:
             self.rest_client = UpstoxRESTClient(token=self.token, base_url=self.base_url)
+            # Serverless HTTP requests can use quote snapshots independently of streaming.
+            if os.getenv("VERCEL") == "1" or os.getenv("AWS_LAMBDA_FUNCTION_NAME"):
+                self.ws_client = None
+                data = await self.rest_client._request(
+                    "GET", "/v2/market-quote/quotes?instrument_key=NSE_EQ%7CINE002A01018"
+                )
+                if data.get("status") != "success" or not data.get("data"):
+                    raise ValueError("No Upstox REST quote returned during connection check")
+                self.is_connected = True
+                logger.info("[UPSTOX] REST snapshots verified, streaming disabled on serverless")
+                return True
             # Test token validity by requesting WS auth URL
             ws_url = await self.rest_client.get_ws_authorize_url()
             logger.info("[UPSTOX] Successfully authenticated read-only Upstox Analytics Token with Upstox API.")

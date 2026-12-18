@@ -1,3 +1,4 @@
+import os
 import logging
 import time
 from typing import Dict, Any, List, Optional, Callable, Awaitable
@@ -30,7 +31,7 @@ class MarketDataService:
 
     def __init__(self):
         self.primary_provider_name = settings.active_broker_provider.upper()
-        self.allow_mock_fallback = settings.allow_mock_fallback
+        self.allow_mock_fallback = settings.allow_mock_fallback and os.getenv("VERCEL_ENV") != "production"
         
         self.mock_provider = DevMockProvider()
         self.upstox_provider = UpstoxProvider(
@@ -182,7 +183,7 @@ class MarketDataService:
         """Apply corporate-action live-quote validation, then push to canonical store."""
         # Corporate action guard — ONLY validates, never modifies live LTP
         validated = corporate_action_adjuster.validate_live_quote(raw_quote, symbol)
-        ts = float(validated.get("provider_timestamp") or validated.get("timestamp") or time.time())
+        ts = float(validated.get("provider_timestamp") or validated.get("timestamp") or 0.0)
         ltp = float(validated.get("ltp") or 0.0)
         p_close = float(validated.get("previous_close") or ltp) if validated.get("previous_close") else None
 
@@ -198,6 +199,10 @@ class MarketDataService:
         validated["provenance_status"] = integrity_info["provenance_status"]
         validated["display_label"] = integrity_info["display_label"]
         validated["is_live"] = integrity_info["can_claim_live"]
+        if not validated["is_live"]:
+            for field in ("freshness", "data_status", "market_status"):
+                if validated.get(field) == "LIVE":
+                    validated[field] = validated["provenance_status"]
         validated["anomaly_classification"] = integrity_info["anomaly_classification"]
         validated["classification_reason"] = integrity_info["classification_reason"]
         validated["provider_mode"] = self.provider_mode
@@ -464,6 +469,7 @@ class MarketDataService:
             latency_ms = round((time.time() - self._last_tick_time) * 1000, 1)
 
         return {
+            "rest_snapshot_only": isinstance(self.active_provider, UpstoxProvider) and self.active_provider.is_connected and self.active_provider.ws_client is None,
             "active_provider": self.active_provider.provider_name,
             "configured_primary": self.primary_provider_name,
             "provider_mode": self.provider_mode,

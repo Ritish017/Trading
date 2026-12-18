@@ -5,7 +5,7 @@ Downloads, decompresses, and disk-caches the official Upstox MCX Instrument Mast
 file (`MCX.json.gz`). Provides filtered access to active commodity futures contracts.
 
 Invariants:
-- Cached to `backend/data/cache/mcx_master.json`.
+- Uses a temporary cache on Vercel and backend/data/cache locally.
 - Refreshed only if cache is missing, older than 20 hours, or `force=True`.
 - In-memory gzip decompression.
 - Graceful fallback to cached data if network download fails.
@@ -13,6 +13,7 @@ Invariants:
 """
 
 import os
+import tempfile
 import gzip
 import json
 import time
@@ -30,7 +31,11 @@ HTTP_TIMEOUT_SECONDS = 30.0
 
 # Path resolution: backend/data/cache/mcx_master.json
 _BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-DEFAULT_CACHE_DIR = os.path.join(_BACKEND_DIR, "data", "cache")
+DEFAULT_CACHE_DIR = (
+    os.path.join(tempfile.gettempdir(), "apex-mcx")
+    if os.getenv("VERCEL") == "1" or os.getenv("AWS_LAMBDA_FUNCTION_NAME")
+    else os.path.join(_BACKEND_DIR, "data", "cache")
+)
 DEFAULT_CACHE_PATH = os.path.join(DEFAULT_CACHE_DIR, "mcx_master.json")
 
 
@@ -86,10 +91,14 @@ class MCXInstrumentMasterService:
         """Write JSON array to disk cache, creating parent directories if needed."""
         cache_dir = os.path.dirname(self.cache_path)
         os.makedirs(cache_dir, exist_ok=True)
-        temp_path = f"{self.cache_path}.tmp_{os.getpid()}_{int(time.time())}"
-        with open(temp_path, "w", encoding="utf-8") as f:
-            json.dump(data, f)
-        os.replace(temp_path, self.cache_path)
+        fd, temp_path = tempfile.mkstemp(dir=cache_dir, prefix="mcx-", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(data, f)
+            os.replace(temp_path, self.cache_path)
+        finally:
+            if os.path.exists(temp_path):
+                os.unlink(temp_path)
         self._memory_cache = data
         logger.info(f"[MCX MASTER] Cached {len(data)} instruments to {self.cache_path}")
 

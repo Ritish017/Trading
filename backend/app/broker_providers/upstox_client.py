@@ -34,7 +34,7 @@ def is_mcx_instrument(symbol: str) -> bool:
 
 def parse_upstox_timestamp(ts_val: Any) -> float:
     if not ts_val:
-        return time.time()
+        return 0.0
     if isinstance(ts_val, (int, float)):
         return float(ts_val) / 1000.0 if ts_val > 1e11 else float(ts_val)
     if isinstance(ts_val, str):
@@ -49,7 +49,7 @@ def parse_upstox_timestamp(ts_val: Any) -> float:
             return dt.timestamp()
         except Exception:
             pass
-    return time.time()
+    return 0.0
 
 
 class UpstoxRESTClient:

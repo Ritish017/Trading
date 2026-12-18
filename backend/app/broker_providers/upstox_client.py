@@ -1,4 +1,5 @@
 import logging
+import re
 import asyncio
 import time
 from typing import Dict, Any, List, Optional
@@ -54,7 +55,13 @@ class UpstoxRESTClient:
     """Production-grade async REST client for Upstox with strict instrument identity."""
 
     def __init__(self, token: str, base_url: str = "https://api.upstox.com"):
-        self.token = token
+        self.token = (token or "").strip()
+        if len(self.token) >= 2 and self.token[0] in ("'", '"') and self.token[-1] == self.token[0]:
+            self.token = self.token[1:-1].strip()
+        if self.token.lower().startswith("bearer "):
+            self.token = self.token[7:].strip()
+        if not re.fullmatch(r"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+", self.token):
+            logger.warning("[UPSTOX] Credential does not match expected three-part token format")
         self.base_url = base_url.rstrip("/")
         self.client: Optional[httpx.AsyncClient] = None
         self._expiry_cache: Dict[str, Tuple[float, List[str]]] = {}
@@ -93,6 +100,9 @@ class UpstoxRESTClient:
                 return resp.json()
             except httpx.HTTPStatusError as e:
                 last_error = e
+                if e.response.status_code in (401, 403):
+                    codes = sorted(set(re.findall(r"\bUDAPI\d{4,8}\b", e.response.text[:4096])))
+                    logger.warning("[UPSTOX] Broker rejected request, codes=%s", ",".join(codes) or "unspecified")
                 logger.error("[UPSTOX REST] HTTP Error %s for %s", e.response.status_code, endpoint)
                 if e.response.status_code in (400, 401, 403, 404):
                     break

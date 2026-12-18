@@ -1,3 +1,4 @@
+import os
 import logging
 import re
 import asyncio
@@ -344,6 +345,8 @@ class UpstoxRESTClient:
         if is_mcx_instrument(symbol):
             raise ValueError(f"MCX market quote unavailable for {symbol}; Yahoo fallback strictly prohibited.")
 
+        if os.getenv("VERCEL_ENV") == "production":
+            raise ValueError("Upstox snapshot unavailable")
         quotes = await self._fetch_yahoo_batch_quotes([symbol])
         if quotes:
             return quotes[0]
@@ -382,7 +385,7 @@ class UpstoxRESTClient:
                     logger.warning(f"[UPSTOX REST] Chunk quotes failed ({e})")
 
         missing_symbols = [s for s in symbols if s not in found_symbols and not is_mcx_instrument(s)]
-        if missing_symbols:
+        if missing_symbols and os.getenv('VERCEL_ENV') != 'production':
             try:
                 yf_quotes = await self._fetch_yahoo_batch_quotes(missing_symbols)
                 results.extend(yf_quotes)

@@ -1,3 +1,4 @@
+import os
 import logging
 import time
 from typing import Dict, Any, List, Optional, Callable, Awaitable
@@ -30,7 +31,7 @@ class MarketDataService:
 
     def __init__(self):
         self.primary_provider_name = settings.active_broker_provider.upper()
-        self.allow_mock_fallback = settings.allow_mock_fallback
+        self.allow_mock_fallback = settings.allow_mock_fallback and os.getenv("VERCEL_ENV") != "production"
         
         self.mock_provider = DevMockProvider()
         self.upstox_provider = UpstoxProvider(
@@ -464,6 +465,7 @@ class MarketDataService:
             latency_ms = round((time.time() - self._last_tick_time) * 1000, 1)
 
         return {
+            "rest_snapshot_only": isinstance(self.active_provider, UpstoxProvider) and self.active_provider.is_connected and self.active_provider.ws_client is None,
             "active_provider": self.active_provider.provider_name,
             "configured_primary": self.primary_provider_name,
             "provider_mode": self.provider_mode,

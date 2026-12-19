@@ -1496,7 +1496,12 @@ class LivePaperSessionRunner:
             return
 
         side = "BUY" if signal.direction == SignalDirection.LONG else "SELL"
-        qty = signal.position_size.quantity if signal.position_size else 1
+        qty = signal.position_size.quantity if signal.position_size else None
+        if type(qty) is not int or qty <= 0 or signal.direction not in (SignalDirection.LONG, SignalDirection.SHORT):
+            logger.warning("Paper entry rejected for %s: invalid size or direction", signal.symbol)
+            return
+        if paper_entries_paused("india"):
+            return
         entry_price = signal.entry
 
         # 1. Log PAPER_ORDER_CREATED

@@ -67,10 +67,11 @@ export const DerivativesLabPage: React.FC<DerivativesLabPageProps> = ({
                   OPTIONS & OI
                 </span>
               </div>
-              <p className="text-xs text-stone-400">Real-time Open Interest, Put-Call Ratio, and Greeks Matrix</p>
+              <p className="text-xs text-stone-400">Open interest, put-call ratio and Greeks</p>
             </div>
           </div>
 
+          <a className="px-3 py-2 rounded-lg bg-sky-500/10 text-sky-300 text-sm" href="/expiry.html">NIFTY expiry lab ↗</a>
           <div className="flex items-center space-x-3 text-xs font-mono">
             <div className="flex flex-col items-end">
               <span className="text-[10px] text-stone-500 uppercase">Put-Call Ratio (PCR)</span>

@@ -29,7 +29,7 @@ function Graph({bars,candles}:{bars:any[],candles:boolean}){
   const top=Math.max(...bars.map(b=>b.high)),bottom=Math.min(...bars.map(b=>b.low));
   const x=(n:number)=>8+n*682/(bars.length-1),y=(n:number)=>14+230*(top-n)/(top-bottom||1);
   const points=bars.map((b,j)=>x(j)+','+y(b.close)).join(' ');
-  const color=bar.close>=bars[0].open?'#53dec0':'#ff8b86';
+  const color=bars[bars.length-1].close>=bars[0].open?'#53dec0':'#ff8b86';
   return <div className="mgraph">
     <div className="mohlc"><span>{stamp(bar.time)}</span>{['open','high','low','close'].map(k=><span key={k}>{k.toUpperCase()[0]} <b>{fmt(bar[k])}</b></span>)}</div>
     <div className="mplot">
@@ -84,7 +84,7 @@ export default function Markets({initial}:{initial:string}){
   useEffect(()=>{
     const ctrl=new AbortController();setBars(null);
     if(!crypto)get('market/candles/'+encodeURIComponent(ticker)+'?interval=5m&count=75&adjustment_mode=RAW',ctrl.signal)
-      .then(d=>{if(!ctrl.signal.aborted)setBars(graphData(d.candles.filter(b=>b.source==='UPSTOX')))})
+      .then(d=>{if(!ctrl.signal.aborted)setBars(graphData(d.candles.filter((b:any)=>b.source==='UPSTOX'||(!mcx&&b.source==='YAHOO_FINANCE'&&b.symbol===ticker&&b.adjustment_status==='RAW_EXCHANGE_PRICE'))))})
       .catch(()=>{if(!ctrl.signal.aborted)setBars([])});
     return ()=>ctrl.abort();
   },[ticker,version]);
@@ -92,11 +92,11 @@ export default function Markets({initial}:{initial:string}){
   const detail=current?.price?current:null;
   const tools=[['/expiry.html','Options lab','Build spreads and inspect expiry risk',Layers],['#today','Market briefing','Read news and market context',Newspaper],['#setup','Trading setup','Review watchlists and paper controls',ShieldCheck]] as const;
   return <main className="markets">
-    <div className="mbetween mtitle"><div><small>APEX &nbsp; / &nbsp; MARKET OVERVIEW</small><h1>{initial==='All'?'All markets':initial==='Crypto'?'Crypto markets':'Commodity futures'}</h1></div>
+    <div className="mbetween mtitle"><div><small>APEX &nbsp; / &nbsp; MARKET OVERVIEW</small><h1>{group==='All'?'All markets':group==='Crypto'?'Crypto markets':group==='MCX'?'Commodity futures':group==='NSE'?'Indian equities':'Pinned markets'}</h1></div>
       <div className="mrow"><span className="badge">Snapshots · Read only</span><button onClick={()=>refresh(x=>x+1)}><RefreshCw size={15}/> Refresh</button></div></div>
     <div className="mstrip">{[universe[0],universe[1],universe[2],universe[4]].map(a=><button key={a[0]} onClick={()=>{filter('All');find('');pick(a[0])}} aria-pressed={a===active}>
       <span className="mbetween"><span>{a[1]}</span><small>{a[2]==='Crypto'?'USD · 24H':a[2]==='MCX'?'MCX · FUT':'NSE'}</small></span>
-      <strong>{price(a)}</strong><span className={tone(quotes[a[0]]?.change)}>{a[2]==='MCX'?' / 10g':sign(quotes[a[0]]?.change)}</span>
+      <strong>{price(a)}</strong> <span className={tone(quotes[a[0]]?.change)}>{a[2]==='MCX'?' / 10g':sign(quotes[a[0]]?.change)}</span>
     </button>)}</div>
     <div className="mgrid"><section className="mwatch"><h2>Watchlist</h2>
       <label><Search size={16}/><input placeholder="Find a market" aria-label="Find a market" value={search} onChange={e=>find(e.target.value)}/></label>
@@ -110,11 +110,18 @@ export default function Markets({initial}:{initial:string}){
     <div className="mfocus"><section>
       <div className="mbetween"><div><small>{active[2]} &nbsp; / &nbsp; {crypto?'USD SPOT':mcx?'FUTURES':'INR'}</small>
       <h2>{detail?.contract||active[1]} {crypto?'· '+ticker+'/USD':''}</h2></div>
-      <div className="mrow">{[ChartLine,ChartCandlestick].map((Icon,i)=><button key={i} aria-label={i?'Candles':'Line'} aria-pressed={candles===!!i} onClick={()=>style(!!i)}><Icon size={18}/></button>)}</div></div>
+      {bars?.length>1&&<div className="mrow">{[ChartLine,ChartCandlestick].map((Icon,i)=><button key={i} aria-label={i?'Candles':'Line'} aria-pressed={candles===!!i} onClick={()=>style(!!i)}><Icon size={18}/></button>)}</div>}</div>
       <div className="mprice">{price(active)} <span className={tone(detail?.change)}>{mcx?detail?.unit:sign(detail?.change)}</span></div>
       <p>{detail?detail.source+' · '+(crypto?'15 min close':'Last quote')+' · '+stamp(detail.asof):current?'Quote unavailable':'Retrieving quote…'}</p>
-      {bars?.length>1?<Graph key={ticker} bars={bars} candles={candles}/>:<div className="mempty">{bars===null||!current?'Loading history…':'Verified history unavailable for this instrument.'}</div>}
-      <p>{crypto?'Kraken · Last 96 completed 15-minute bars':'Upstox · 5-minute bars where available'} · Refresh for updates. Quotes can reflect the previous session.</p>
+      {bars?.length>1?<Graph key={ticker} bars={bars} candles={candles}/>:bars&&detail&&detail.high>detail.low&&detail.low>0&&detail.price>=detail.low&&detail.price<=detail.high?
+        <div className="sessionRange">
+          <small>SESSION RANGE</small>
+          <div className="track"><i style={{left:((detail.price-detail.low)/(detail.high-detail.low)*100)+'%'}}/></div>
+          <div className="mbetween"><span>Low ₹{fmt(detail.low)}</span><span>High ₹{fmt(detail.high)}</span></div>
+          <p>Open ₹{fmt(detail.open)} · Volume {detail.volume?.toLocaleString('en-IN')}</p>
+          <p>The marker shows the last price. Intraday history is unavailable.</p>
+        </div>:<div className="mempty">{bars===null||!current?'Loading history…':'Verified history unavailable for this instrument.'}</div>}
+      <p>{crypto?'Kraken · Last 96 completed 15-minute bars':bars?.length>1?(bars.some((b:any)=>b.source==='YAHOO_FINANCE')?'Yahoo Finance · Delayed 5-minute history':'Upstox · 5-minute history'):'Upstox snapshot'} · Refresh for updates. Quotes can reflect the previous session.</p>
     </section>
     <div className="mtools">{tools.map(([href,name,note,Icon])=><a key={name} href={href}><div className="mbetween"><Icon size={19}/><ArrowUpRight size={16}/></div><strong>{name}</strong><p>{note}</p></a>)}</div>
     </div></div>

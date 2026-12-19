@@ -37,3 +37,10 @@
 .mtools{grid-template-columns:repeat(3,1fr)}.mtools strong{display:block;margin-top:12px;font-size:16px}.mtools p{margin-bottom:0}
 @media(max-width:900px){.mstrip{grid-template-columns:1fr 1fr;gap:9px}.mtools{gap:8px}.mtools a{padding:12px}.mgrid{grid-template-columns:minmax(270px,35%) minmax(0,1fr)}}
 @media(max-width:760px){.markets{padding:18px 12px}.mgrid{display:flex;flex-direction:column}.mwatch,.mfocus{width:100%}.mlist{max-height:190px}.mstrip button,.mfocus section{padding:13px}.mstrip strong{font-size:18px}.mstrip .mbetween{font-size:13px}.markets h1{font-size:24px}.markets .badge{display:none}.mtools{grid-template-columns:1fr}.mtools .mbetween{float:right}.mtools strong{margin:0}.mplot svg{height:210px}.mplot aside{font-size:10px}.mgraph{min-height:0}.apex-logo{font-size:15px;margin-right:6px}.apex-workspaces>nav[aria-label="Trading workspaces"]{flex-wrap:wrap;gap:3px;padding:8px}.apex-workspaces>nav[aria-label="Trading workspaces"] a{font-size:12px;padding:7px}.mfilters button{padding:5px 7px}.mrow button{padding:7px}}
+
+.sessionRange{padding:52px 6px;color:#e2eaf7;font-size:13px;font-variant-numeric:tabular-nums}
+.sessionRange .track{position:relative;height:7px;border-radius:8px;background:linear-gradient(90deg,#fc8b87,#a7b3c9,#53dec0);margin:26px 0 17px}
+.sessionRange i{position:absolute;top:50%;transform:translate(-50%,-50%);width:15px;height:15px;border-radius:100%;background:#101d30;border:3px solid white}
+.sessionRange p{margin-top:26px}
+.mstrip strong+span{margin-left:4px}
+@media(max-width:480px){.mstrip strong{display:block}.mstrip strong+span{margin-left:0}.mstrip small{font-size:9px}.mfilters{flex-wrap:wrap}}

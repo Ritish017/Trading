@@ -15,3 +15,6 @@ app.include_router(spot_router)
 
 # Vercel ASGI handler
 handler = app
+
+from backend.app.listings import router as listings_router
+app.include_router(listings_router)

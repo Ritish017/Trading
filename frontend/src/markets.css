@@ -1,0 +1,53 @@
+.apex-workspaces:has(.markets){background:#0a1018;min-height:100dvh;color:#ecf0f7}
+.apex-workspaces>nav[aria-label="Trading workspaces"]{display:flex;align-items:center;gap:4px;background:#101720;padding:10px max(3vw,14px);border-bottom:1px solid #26303d;font:500 14px system-ui}
+.apex-workspaces>nav[aria-label="Trading workspaces"] a{padding:9px 13px;color:#b4c1d3}
+.apex-workspaces>nav[aria-label="Trading workspaces"] a[aria-current]{background:#183437;color:#73e4c9}
+.apex-logo{color:#68e4c6;font:bold 18px system-ui;letter-spacing:2px;margin-right:24px;white-space:nowrap}
+.markets{max-width:1450px;margin:auto;padding:28px 3vw 50px;font:14px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#eef4fa}
+.markets button,.markets a{cursor:pointer;transition:background .15s;color:inherit}
+.markets :focus-visible{outline:2px solid #6fe2c6;outline-offset:2px}
+.markets small,.markets p{color:#9aadc1;font-size:12px;display:block}
+.markets p{margin:6px 0 12px}.markets small{font-size:11px;letter-spacing:.6px}
+.markets h1{font-weight:650;font-size:32px;letter-spacing:-1.1px}.markets h2{font-weight:600;font-size:19px;letter-spacing:-.4px}
+.mbetween,.mrow,.mrow button,.mwatch label,.mfilters,.mitem,.mitem button{display:flex;align-items:center;gap:8px}
+.mbetween,.mitem button{justify-content:space-between}.mbetween{flex-wrap:wrap}
+.mtitle small,.mtools svg{color:#68dfc3}
+.markets .badge,.mrow button,.mfilters button{font-size:12px;background:#1a2533;color:#c6d2e3;border:1px solid #303d4c;border-radius:8px;padding:8px 11px}
+.markets .badge{background:transparent;border:none;color:#a4b3c7}
+.mstrip,.mgrid,.mtools{display:grid;gap:15px;margin-top:18px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.mstrip button,.markets section,.mtools a{border:1px solid #293543;background:#111923;border-radius:14px;padding:17px 20px;text-align:left;min-width:0}
+.mstrip strong{display:inline-block;font-size:clamp(19px,1.65vw,27px);font-weight:600;letter-spacing:-.6px;margin:9px 8px 0 0}
+.mstrip button>span:last-child{font-size:12px;color:#a3b5c8}
+.markets .up{color:#55dbb1!important}.markets .down{color:#ff918b!important}
+.mstrip button[aria-pressed=true],.mrow button[aria-pressed=true],.mfilters button[aria-pressed=true]{background:#153033;color:#87ebd2;border-color:#34675e}
+.mgrid{grid-template-columns:minmax(310px,30%) minmax(0,1fr);align-items:start}
+.markets .mwatch{padding:16px 0 10px;overflow:hidden}.mwatch h2,.mwatch p{padding:0 16px}
+.mwatch label{border:1px solid #303a47;margin:12px 14px;background:#0c131d;border-radius:8px;padding:9px;color:#98abbf}.mwatch input{background:transparent;width:100%;color:white}
+.mfilters{padding:0 12px 12px;gap:3px;flex-wrap:wrap}.mfilters button{background:transparent;border-color:transparent;padding:5px 8px}
+.mlist{max-height:445px;overflow-y:auto;scrollbar-width:thin}
+.mitem{border-top:1px solid #202c3a;gap:0}.mitem button:first-child{padding:19px 10px 19px 15px;color:#697e97}.mitem button:first-child[aria-pressed=true]{color:#f7c56c}
+.mitem button:last-child{flex:1;text-align:left;padding:9px 14px 9px 0;font-weight:550}.mitem button span:last-child{text-align:right}.mitem small{font-weight:400;letter-spacing:.25px}
+.mitem[data-selected=true]{background:#183034;box-shadow:inset 3px 0 #6ae0c3}
+.mstrip button:hover,.mitem:hover,.mtools a:hover,.mrow button:hover,.mfilters button:hover{background:#1c2b39}
+.mprice{margin-top:12px;font-size:31px;letter-spacing:-1px;font-weight:600}.mprice span{font-size:15px;letter-spacing:0}
+.mgraph,.mempty{min-height:300px;margin:17px 0 10px;border-top:1px solid #263342;padding-top:15px;color:#97abc0;font-size:12px}
+.mempty{display:grid;place-items:center}.mohlc{display:flex;gap:6px 16px;flex-wrap:wrap}.mohlc b{color:#d7e0ee;font-weight:500}
+.mplot{display:flex;gap:7px;margin-top:14px}.mplot svg{flex:1;width:0;height:260px}.mplot aside{display:flex;flex-direction:column;justify-content:space-between;text-align:right;font-size:11px;padding:6px 0}
+.mgraph input{width:100%;accent-color:#56c8b2;height:5px}.mgraph .mbetween{margin-top:6px;font-size:11px}
+.mtools{grid-template-columns:repeat(3,1fr)}.mtools strong{display:block;margin-top:12px;font-size:16px}.mtools p{margin-bottom:0}
+@media(max-width:900px){.mstrip{grid-template-columns:1fr 1fr;gap:9px}.mtools{gap:8px}.mtools a{padding:12px}.mgrid{grid-template-columns:minmax(270px,35%) minmax(0,1fr)}}
+@media(max-width:760px){.markets{padding:18px 12px}.mgrid{display:flex;flex-direction:column}.mwatch,.mfocus{width:100%}.mlist{max-height:190px}.mstrip button,.mfocus section{padding:13px}.mstrip strong{font-size:18px}.mstrip .mbetween{font-size:13px}.markets h1{font-size:24px}.markets .badge{display:none}.mtools{grid-template-columns:1fr}.mtools .mbetween{float:right}.mtools strong{margin:0}.mplot svg{height:210px}.mplot aside{font-size:10px}.mgraph{min-height:0}.apex-logo{font-size:15px;margin-right:6px}.apex-workspaces>nav[aria-label="Trading workspaces"]{flex-wrap:wrap;gap:3px;padding:8px}.apex-workspaces>nav[aria-label="Trading workspaces"] a{font-size:12px;padding:7px}.mfilters button{padding:5px 7px}.mrow button{padding:7px}}
+
+.sessionRange{padding:52px 6px;color:#e2eaf7;font-size:13px;font-variant-numeric:tabular-nums}
+.sessionRange .track{position:relative;height:7px;border-radius:8px;background:linear-gradient(90deg,#fc8b87,#a7b3c9,#53dec0);margin:26px 0 17px}
+.sessionRange i{position:absolute;top:50%;transform:translate(-50%,-50%);width:15px;height:15px;border-radius:100%;background:#101d30;border:3px solid white}
+.sessionRange p{margin-top:26px}
+.mstrip strong+span{margin-left:4px}
+@media(max-width:480px){.mstrip strong{display:block}.mstrip strong+span{margin-left:0}.mstrip small{font-size:9px}.mfilters{flex-wrap:wrap}}
+.mfilters{flex-wrap:wrap;gap:4px}
+.mitem button:last-child,.mitem button span:first-child,.mwatch,.mfocus{min-width:0}
+.mitem button span:first-child,.mfocus h2{overflow-wrap:anywhere}
+.mitem button span:last-child{flex:none}
+.mwatch p[role=status]{margin:8px 14px}
+.markets .nextPage{width:100%;padding:15px;color:#73e4c9;background:#182936}
+@media(max-width:760px){.mlist{max-height:255px}.mitem button:first-child{padding:16px 13px}.mfilters button{min-height:36px}}

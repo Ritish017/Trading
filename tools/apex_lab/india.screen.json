@@ -1,0 +1,396 @@
+{
+  "mode": "DAILY_SCREEN_ONLY",
+  "live_allowed": false,
+  "snapshot": "747177e52eebf0c12e1f0e4fff4f3fde6fad36b7",
+  "strategies": [
+    "EMA_GOLDEN_CROSS",
+    "SUPERTREND_PROXY",
+    "ADX_TREND_STRENGTH",
+    "EMA_PULLBACK",
+    "MOVING_AVERAGE_MOMENTUM_STACK",
+    "MACD_CROSSOVER",
+    "RSI_MOMENTUM",
+    "ROC_MOMENTUM",
+    "BOLLINGER_MEAN_REVERSION",
+    "BOLLINGER_SQUEEZE",
+    "DONCHIAN_BREAKOUT",
+    "RVOL_SURGE",
+    "VOLUME_BREAKOUT_CONFIRMATION",
+    "PRICE_VOLUME_DIVERGENCE",
+    "ATR_VOLATILITY_EXPANSION"
+  ],
+  "cost_bps_per_side": 15,
+  "capital_inr_per_symbol": 100000,
+  "results": [
+    {
+      "symbol": "niftybees",
+      "first": "2022-01-03",
+      "last": "2026-12-04",
+      "n": 1221,
+      "warmup": 248,
+      "digest": "6e7a43f7505dddbd50d0a0dcaf3cd9aa5818421e1064ed012597a6244b450ff3",
+      "base": {
+        "hold_pct": 5.36713268,
+        "cash_pct": 0,
+        "original": {
+          "net_pct": 2.090320055000028,
+          "max_drawdown_pct": 1.4159559959218582,
+          "closed": 16,
+          "open_qty": 35,
+          "halted": false,
+          "wins": 8,
+          "last_fill": "2026-11-12"
+        },
+        "trend": {
+          "net_pct": 2.0931897900000163,
+          "max_drawdown_pct": 1.2712559827465553,
+          "closed": 18,
+          "open_qty": 35,
+          "halted": false,
+          "wins": 10,
+          "last_fill": "2026-11-12"
+        }
+      },
+      "double": {
+        "hold_pct": 5.32938536,
+        "cash_pct": 0,
+        "original": {
+          "net_pct": 1.5605610800000225,
+          "max_drawdown_pct": 1.4765796049994506,
+          "closed": 16,
+          "open_qty": 35,
+          "halted": false,
+          "wins": 7,
+          "last_fill": "2026-11-12"
+        },
+        "trend": {
+          "net_pct": 1.5067072700000184,
+          "max_drawdown_pct": 1.3320014469607178,
+          "closed": 18,
+          "open_qty": 35,
+          "halted": false,
+          "wins": 9,
+          "last_fill": "2026-11-12"
+        }
+      },
+      "slow": {
+        "hold_pct": 5.32938536,
+        "cash_pct": 0,
+        "original": {
+          "net_pct": 0.8204275700000041,
+          "max_drawdown_pct": 1.3577399233337117,
+          "closed": 16,
+          "open_qty": 34,
+          "halted": false,
+          "wins": 8,
+          "last_fill": "2026-11-13"
+        },
+        "trend": {
+          "net_pct": 0.7978871000000165,
+          "max_drawdown_pct": 1.3788094660070471,
+          "closed": 18,
+          "open_qty": 34,
+          "halted": false,
+          "wins": 9,
+          "last_fill": "2026-11-13"
+        }
+      }
+    },
+    {
+      "symbol": "goldbees",
+      "first": "2022-01-03",
+      "last": "2026-12-04",
+      "n": 1221,
+      "warmup": 248,
+      "digest": "4dd8f89d297203df9c42902e81697636d89f3e048a25ff0f293dfc49c113e0c1",
+      "base": {
+        "hold_pct": 14.284714035000002,
+        "cash_pct": 0,
+        "original": {
+          "net_pct": 4.637826090000008,
+          "max_drawdown_pct": 2.4443869658233974,
+          "closed": 11,
+          "open_qty": 0,
+          "halted": true,
+          "wins": 7,
+          "last_fill": "2026-02-02"
+        },
+        "trend": {
+          "net_pct": 1.5986829249999612,
+          "max_drawdown_pct": 2.3447523649117508,
+          "closed": 16,
+          "open_qty": 0,
+          "halted": true,
+          "wins": 8,
+          "last_fill": "2026-02-06"
+        }
+      },
+      "double": {
+        "hold_pct": 14.17324196,
+        "cash_pct": 0,
+        "original": {
+          "net_pct": 4.2952715200000435,
+          "max_drawdown_pct": 2.4486249520498493,
+          "closed": 11,
+          "open_qty": 0,
+          "halted": true,
+          "wins": 6,
+          "last_fill": "2026-02-02"
+        },
+        "trend": {
+          "net_pct": 1.1111186300000409,
+          "max_drawdown_pct": 2.351604095124915,
+          "closed": 16,
+          "open_qty": 0,
+          "halted": true,
+          "wins": 8,
+          "last_fill": "2026-02-06"
+        }
+      },
+      "slow": {
+        "hold_pct": 14.17324196,
+        "cash_pct": 0,
+        "original": {
+          "net_pct": 4.822660909999987,
+          "max_drawdown_pct": 2.4143832701468027,
+          "closed": 11,
+          "open_qty": 0,
+          "halted": true,
+          "wins": 8,
+          "last_fill": "2026-02-02"
+        },
+        "trend": {
+          "net_pct": 1.4267124200000314,
+          "max_drawdown_pct": 1.9848208423050906,
+          "closed": 17,
+          "open_qty": 0,
+          "halted": false,
+          "wins": 10,
+          "last_fill": "2026-09-02"
+        }
+      }
+    },
+    {
+      "symbol": "reliance",
+      "first": "2022-01-03",
+      "last": "2026-12-04",
+      "n": 1221,
+      "warmup": 248,
+      "digest": "9557aa885a443f63f1e0783ebd64e70c359ad4d17f556c0900f68f41c72835cd",
+      "base": {
+        "hold_pct": 1.2425108,
+        "cash_pct": 0,
+        "original": {
+          "net_pct": 0.9538652000000258,
+          "max_drawdown_pct": 1.9236284229717238,
+          "closed": 13,
+          "open_qty": 7,
+          "halted": false,
+          "wins": 5,
+          "last_fill": "2026-11-08"
+        },
+        "trend": {
+          "net_pct": 0.5301026750000215,
+          "max_drawdown_pct": 1.8918002029707726,
+          "closed": 17,
+          "open_qty": 7,
+          "halted": false,
+          "wins": 8,
+          "last_fill": "2026-11-08"
+        }
+      },
+      "double": {
+        "hold_pct": 1.2122216000000008,
+        "cash_pct": 0,
+        "original": {
+          "net_pct": -0.9292625000000165,
+          "max_drawdown_pct": 2.0109467598179775,
+          "closed": 6,
+          "open_qty": 0,
+          "halted": true,
+          "wins": 1,
+          "last_fill": "2023-05-18"
+        },
+        "trend": {
+          "net_pct": 0.11046734999999863,
+          "max_drawdown_pct": 1.9791698754587084,
+          "closed": 17,
+          "open_qty": 7,
+          "halted": false,
+          "wins": 8,
+          "last_fill": "2026-11-08"
+        }
+      },
+      "slow": {
+        "hold_pct": 1.2122216000000008,
+        "cash_pct": 0,
+        "original": {
+          "net_pct": -0.7575542999999851,
+          "max_drawdown_pct": 2.026879935427306,
+          "closed": 4,
+          "open_qty": 0,
+          "halted": true,
+          "wins": 1,
+          "last_fill": "2022-09-02"
+        },
+        "trend": {
+          "net_pct": 0.33382515,
+          "max_drawdown_pct": 1.9945173368363767,
+          "closed": 17,
+          "open_qty": 7,
+          "halted": false,
+          "wins": 7,
+          "last_fill": "2026-11-09"
+        }
+      }
+    },
+    {
+      "symbol": "infy",
+      "first": "2022-01-03",
+      "last": "2026-12-04",
+      "n": 1221,
+      "warmup": 248,
+      "digest": "cc8ce16a907dc0954b8abbb299b8d2fcc93f3cfd8201b8e2a3814d0033d01a1a",
+      "base": {
+        "hold_pct": -3.605192875,
+        "cash_pct": 0,
+        "original": {
+          "net_pct": 0.4204346000000303,
+          "max_drawdown_pct": 2.018019001694027,
+          "closed": 13,
+          "open_qty": 0,
+          "halted": true,
+          "wins": 4,
+          "last_fill": "2025-11-19"
+        },
+        "trend": {
+          "net_pct": -0.6006031250000099,
+          "max_drawdown_pct": 1.7864395499999963,
+          "closed": 17,
+          "open_qty": 0,
+          "halted": false,
+          "wins": 6,
+          "last_fill": "2026-02-05"
+        }
+      },
+      "double": {
+        "hold_pct": -3.628135749999999,
+        "cash_pct": 0,
+        "original": {
+          "net_pct": 0.0872701999999892,
+          "max_drawdown_pct": 2.074257541557467,
+          "closed": 13,
+          "open_qty": 0,
+          "halted": true,
+          "wins": 4,
+          "last_fill": "2025-11-17"
+        },
+        "trend": {
+          "net_pct": -2.026476300000013,
+          "max_drawdown_pct": 2.053096200000004,
+          "closed": 10,
+          "open_qty": 0,
+          "halted": true,
+          "wins": 3,
+          "last_fill": "2023-11-20"
+        }
+      },
+      "slow": {
+        "hold_pct": -3.628135749999999,
+        "cash_pct": 0,
+        "original": {
+          "net_pct": -0.11364004999999677,
+          "max_drawdown_pct": 2.2075644434956243,
+          "closed": 14,
+          "open_qty": 0,
+          "halted": true,
+          "wins": 4,
+          "last_fill": "2026-04-13"
+        },
+        "trend": {
+          "net_pct": -2.0341273500000145,
+          "max_drawdown_pct": 2.0369189500000107,
+          "closed": 6,
+          "open_qty": 0,
+          "halted": true,
+          "wins": 0,
+          "last_fill": "2023-07-25"
+        }
+      }
+    },
+    {
+      "symbol": "sbin",
+      "first": "2022-01-03",
+      "last": "2026-12-04",
+      "n": 1221,
+      "warmup": 248,
+      "digest": "f59b6fff0fa5e0a99d01ac57f6e175c60e64142f6576e740b2cb2eebfc92a5a4",
+      "base": {
+        "hold_pct": 13.912849650000005,
+        "cash_pct": 0,
+        "original": {
+          "net_pct": -1.40098502499999,
+          "max_drawdown_pct": 2.2910936203374477,
+          "closed": 5,
+          "open_qty": 0,
+          "halted": true,
+          "wins": 1,
+          "last_fill": "2023-03-14"
+        },
+        "trend": {
+          "net_pct": -0.5445435999999915,
+          "max_drawdown_pct": 2.0735571292470834,
+          "closed": 6,
+          "open_qty": 0,
+          "halted": true,
+          "wins": 2,
+          "last_fill": "2023-03-16"
+        }
+      },
+      "double": {
+        "hold_pct": 13.862799300000004,
+        "cash_pct": 0,
+        "original": {
+          "net_pct": -1.2167568999999934,
+          "max_drawdown_pct": 2.0784275687658726,
+          "closed": 5,
+          "open_qty": 0,
+          "halted": true,
+          "wins": 1,
+          "last_fill": "2023-03-13"
+        },
+        "trend": {
+          "net_pct": -0.5273685999999889,
+          "max_drawdown_pct": 2.0277461667063568,
+          "closed": 6,
+          "open_qty": 0,
+          "halted": true,
+          "wins": 2,
+          "last_fill": "2023-03-15"
+        }
+      },
+      "slow": {
+        "hold_pct": 13.862799300000004,
+        "cash_pct": 0,
+        "original": {
+          "net_pct": -1.2448698000000036,
+          "max_drawdown_pct": 2.108241823915291,
+          "closed": 4,
+          "open_qty": 0,
+          "halted": true,
+          "wins": 1,
+          "last_fill": "2022-12-26"
+        },
+        "trend": {
+          "net_pct": -1.2082065999999725,
+          "max_drawdown_pct": 2.0718991539082188,
+          "closed": 5,
+          "open_qty": 0,
+          "halted": true,
+          "wins": 2,
+          "last_fill": "2022-11-10"
+        }
+      }
+    }
+  ]
+}

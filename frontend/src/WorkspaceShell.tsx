@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
 import IndiaTrading from './App';
 import CommodityMonitor from './CommodityMonitor';
+import Markets from './Markets';
 import CryptoPaperStatus from './CryptoPaperStatus';
 import PaperAutomationControls from './PaperAutomationControls';
 import MarketBriefing from './MarketBriefing';
 import { setApiAuthToken } from './utils/auth';
 import './workspace.css';
 
-const tabs = ['Today', 'India Trading', 'Crypto', 'Trading Setup'] as const;
-const paths = ['today', 'india', 'crypto', 'setup'];
+const tabs = ['Briefing', 'India terminal', 'Crypto', 'Setup', 'Markets', 'Commodities'] as const;
+const paths = ['today', 'india', 'crypto', 'setup', 'markets', 'commodities'];
 const fields = [
   ['indiaWatchlist', 'India watchlist', 'NIFTY, RELIANCE, GOLD'],
   ['cryptoWatchlist', 'Crypto watchlist', 'BTC/USDT, ETH/USDT'],
@@ -28,7 +29,7 @@ function readSetup(): Setup {
 
 function activeTab() {
   const index = paths.indexOf(window.location.hash.slice(1));
-  return index < 0 ? 0 : index;
+  return index < 0 ? 4 : index;
 }
 
 export default function WorkspaceShell() {
@@ -60,8 +61,10 @@ export default function WorkspaceShell() {
   return (
     <div className="apex-workspaces">
       <nav aria-label="Trading workspaces">
-        {tabs.map((tab, index) => <a key={tab} href={`#${paths[index]}`}
-          aria-current={selected === index ? 'page' : undefined}>{tab}</a>)}
+        <b className="apex-logo">◢ APEX</b>
+        {[4,1,2,5,0,3].map(index => tabs[index]).map((tab) => {const index=tabs.indexOf(tab);return  <a key={tab} href={`#${paths[index]}`}
+          aria-current={selected === index ? 'page' : undefined}>{tab}</a>})}
+        <a href="/expiry.html">Options ↗</a>
       </nav>
       {selected === 0 && <MarketBriefing />}
       {visited.has(1) && <section hidden={selected !== 1}>
@@ -71,10 +74,8 @@ export default function WorkspaceShell() {
         </details>
         <IndiaTrading accessRevision={accessRevision} watchlist={savedWatchlists.indiaWatchlist} />
       </section>}
-      {visited.has(2) && <section hidden={selected !== 2}>
-        {selected === 2 && <CryptoPaperStatus />}
-        <iframe className="apex-crypto-frame" src={cryptoUrl.href} title="APEX Crypto workspace" />
-      </section>}
+      {[2,4,5].includes(selected) && <Markets key={selected} initial={selected===2?'Crypto':selected===5?'MCX':'All'}/>}
+      {selected === 2 && <details className="apex-commodity-details"><summary>Paper worker & legacy simulator</summary><CryptoPaperStatus /><a href={cryptoUrl.href}>Open separate simulation workspace ↗</a></details>}
       {selected === 3 && <main className="apex-setup">
         <h1>Trading Setup</h1>
         <p>Preferences are saved in this browser. Worker configuration controls automated paper orders.</p>

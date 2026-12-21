@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Expiry lab · APEX</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1160px;padding:24px;background:#0a1019;color:#eef4ff;font:15px/1.5 system-ui;font-variant-numeric:tabular-nums}header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{border-bottom:1px solid #273448;padding-bottom:18px}a{color:#80d3ff;text-decoration:none}small,label,p{color:#a4b4ca}small{letter-spacing:1px}h1{font-size:clamp(28px,5vw,46px);letter-spacing:-1.6px;margin:24px 0 0}h2{font-size:17px;margin:0}p{margin:5px 0 16px;font-size:14px}button,input,select{font:inherit;border:1px solid #34465c;background:#101b2b;color:inherit;padding:9px;border-radius:8px;min-width:0}button{cursor:pointer;color:#98dafa}button:hover,button[aria-pressed=true]{border-color:#72ceff;background:#183957}button:disabled{opacity:.45}section{border:1px solid #28364a;background:#111b29;border-radius:16px;padding:20px;margin-top:18px}.legs{display:grid;grid-template-columns:1.1fr 1fr 1fr 1fr 42px;gap:9px;align-items:end;margin:12px 0}label{font-size:13px;min-width:0}input,select{display:block;width:100%;font-size:15px;color:#f2f7fd;margin-top:5px}input:focus,select:focus{outline:2px solid #6abff5}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:22px}.stats b{display:block;font-size:clamp(17px,2vw,25px);overflow-wrap:anywhere}#best{color:#64dfb2}#worst,.warn{color:#ff9e92}#go{background:#90d8ff;color:#071c32;font-weight:700;padding:11px 19px}#chart{width:100%;display:block;margin:12px 0}#presets{justify-content:flex-start;margin:14px 0}#status{color:#f3cb89}#status[data-ok=yes]{color:#64dfb2}footer{margin:16px 0;color:#a4b4ca;font-size:13px}.tag{font-size:12px;color:#f3cb89;border:1px solid #685632;padding:4px 10px;border-radius:24px}
+@media(max-width:650px){body{padding:14px}section{padding:13px}.legs{grid-template-columns:1fr 1fr 38px;border-top:1px solid #304055;padding-top:10px}.legs button{grid-area:1/3}.stats{grid-template-columns:1fr 1fr}button{font-size:13px}.row{gap:8px}#go{width:100%}}
+</style>
+<header><a href="/">← APEX &nbsp; / &nbsp; Terminal</a><span class="tag">Research only · No orders</span></header>
+<h1>NIFTY 50 expiry lab</h1>
+<div class="row"><div id="status" role="status">Loading Upstox snapshot…</div><button id="refresh">Refresh chain</button></div>
+<section><h2>Build a position</h2><p>Select a structure to replace the legs below. Buys use the ask and sells use the bid. Missing quotes require a manual estimate.</p>
+<div class="row" id="presets"></div>
+<form id="position"><div id="legs"></div><button type="button" id="add">+ Add leg</button>
+<p id="pricing"></p>
+<div class="row"><label>Units per lot<input id="units" type="number" required min="1" max="100000" value="1"></label>
+<label>Entry cost (bps)<input id="fee" type="number" required min="0" max="10000" step="any" value="15"></label>
+<button id="go" disabled>Calculate payoff</button></div>
+<p>Default results are per unit. Enter the contract lot size for lot totals. The 15 bps cost is illustrative.</p></form>
+<div id="error" role="alert" class="warn"></div></section>
+<section id="out" hidden><div class="row"><h2>Expiry profit &amp; loss</h2><small id="basis"></small></div>
+<div class="stats"><div>Entry cash flow<b id="cash"></b></div><div>Best P&amp;L<b id="best"></b></div><div>Worst P&amp;L<b id="worst"></b></div><div>Break-even levels<b id="roots"></b></div></div>
+<svg id="chart" role="img" aria-label="Expiry profit and loss by index settlement level"></svg>
+<label>Explore settlement<input type="range" id="slider" min="0" step="1"></label><strong id="point"></strong>
+<p id="risk"></p></section>
+<footer>Upstox snapshot · Quote age unverified. Prices may reflect a closed market. Expiry estimates exclude margin, taxes, exit costs, slippage and early close risk. The chart shows a limited price range. Risk bounds cover all nonnegative settlement prices. <a href="/vibe-license.txt">Vibe-Trading license</a></footer>
+<script src="/expiry.js" defer></script></html>

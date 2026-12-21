@@ -1,4 +1,6 @@
+import os
 import logging
+import re
 import asyncio
 import time
 from typing import Dict, Any, List, Optional
@@ -32,7 +34,7 @@ def is_mcx_instrument(symbol: str) -> bool:
 
 def parse_upstox_timestamp(ts_val: Any) -> float:
     if not ts_val:
-        return time.time()
+        return 0.0
     if isinstance(ts_val, (int, float)):
         return float(ts_val) / 1000.0 if ts_val > 1e11 else float(ts_val)
     if isinstance(ts_val, str):
@@ -47,14 +49,20 @@ def parse_upstox_timestamp(ts_val: Any) -> float:
             return dt.timestamp()
         except Exception:
             pass
-    return time.time()
+    return 0.0
 
 
 class UpstoxRESTClient:
     """Production-grade async REST client for Upstox with strict instrument identity."""
 
     def __init__(self, token: str, base_url: str = "https://api.upstox.com"):
-        self.token = token
+        self.token = (token or "").strip()
+        if len(self.token) >= 2 and self.token[0] in ("'", '"') and self.token[-1] == self.token[0]:
+            self.token = self.token[1:-1].strip()
+        if self.token.lower().startswith("bearer "):
+            self.token = self.token[7:].strip()
+        if not re.fullmatch(r"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+", self.token):
+            logger.warning("[UPSTOX] Credential does not match expected three-part token format")
         self.base_url = base_url.rstrip("/")
         self.client: Optional[httpx.AsyncClient] = None
         self._expiry_cache: Dict[str, Tuple[float, List[str]]] = {}
@@ -93,6 +101,9 @@ class UpstoxRESTClient:
                 return resp.json()
             except httpx.HTTPStatusError as e:
                 last_error = e
+                if e.response.status_code in (401, 403):
+                    codes = sorted(set(re.findall(r"\bUDAPI\d{4,8}\b", e.response.text[:4096])))
+                    logger.warning("[UPSTOX] Broker rejected request, codes=%s", ",".join(codes) or "unspecified")
                 logger.error("[UPSTOX REST] HTTP Error %s for %s", e.response.status_code, endpoint)
                 if e.response.status_code in (400, 401, 403, 404):
                     break
@@ -334,6 +345,8 @@ class UpstoxRESTClient:
         if is_mcx_instrument(symbol):
             raise ValueError(f"MCX market quote unavailable for {symbol}; Yahoo fallback strictly prohibited.")
 
+        if os.getenv("VERCEL_ENV") == "production":
+            raise ValueError("Upstox snapshot unavailable")
         quotes = await self._fetch_yahoo_batch_quotes([symbol])
         if quotes:
             return quotes[0]
@@ -372,7 +385,7 @@ class UpstoxRESTClient:
                     logger.warning(f"[UPSTOX REST] Chunk quotes failed ({e})")
 
         missing_symbols = [s for s in symbols if s not in found_symbols and not is_mcx_instrument(s)]
-        if missing_symbols:
+        if missing_symbols and os.getenv('VERCEL_ENV') != 'production':
             try:
                 yf_quotes = await self._fetch_yahoo_batch_quotes(missing_symbols)
                 results.extend(yf_quotes)

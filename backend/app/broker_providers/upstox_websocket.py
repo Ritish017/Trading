@@ -3,7 +3,8 @@ import asyncio
 import json
 import time
 import struct
-from typing import Callable, Awaitable, List, Optional, Set, Any
+from backend.app.market_quality import TickGate
+from typing import Callable, Awaitable, List, Optional, Set, Any, Dict
 try:
     import websockets
 except ImportError:
@@ -30,6 +31,7 @@ class UpstoxWebSocketClient:
         self._loop_task: Optional[asyncio.Task] = None
         self.reconnect_count: int = 0
         self.last_tick_time: Optional[float] = None
+        self.gate = TickGate()
         self._stats: Dict[str, Any] = {
             "messages_received": 0,
             "last_message_time": 0.0,
@@ -133,11 +135,14 @@ class UpstoxWebSocketClient:
                                         await self.callback(tick)
                         except Exception as decode_err:
                             logger.debug(f"[UPSTOX WS] Message decode error: {decode_err}")
+                if self._running:
+                    raise ConnectionError("Feed closed")
             except asyncio.CancelledError:
+                self.is_connected = False
                 break
             except Exception as e:
                 self.is_connected = False
-                logger.warning(f"[UPSTOX WS] Connection disconnected/failed: {str(e)}. Reconnecting in {backoff:.1f}s...")
+                logger.warning(f"[UPSTOX WS] Connection disconnected/failed: {type(e).__name__}. Reconnecting in {backoff:.1f}s...")
                 await asyncio.sleep(backoff)
                 backoff = min(backoff * 2.0, 30.0)
 
@@ -245,7 +250,9 @@ class UpstoxWebSocketClient:
         volume = int(ff.get("marketFF", {}).get("v", 0) or feed.get("v", 0) or 0)
         oi = int(ff.get("marketFF", {}).get("eoi", 0) or feed.get("oi", 0) or 0)
         ltt_raw = ltpc.get("ltt")
-        trade_ts = float(ltt_raw) / 1000.0 if ltt_raw and float(ltt_raw) > 1e11 else (float(ltt_raw) if ltt_raw else time.time())
+        trade_ts = self.gate.trade(inst_key, ltt_raw, ltp, volume, time.time())
+        if trade_ts is None:
+            return None
 
         tick_open = float(raw_open) if raw_open is not None and float(raw_open) > 0 else ltp
         tick_high = float(raw_high) if raw_high is not None and float(raw_high) > 0 else max(ltp, tick_open)

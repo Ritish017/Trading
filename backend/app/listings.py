@@ -1,5 +1,6 @@
 """Read-only exchange directories and single-instrument research snapshots."""
 import asyncio
+from .market_quality import book
 import gzip
 import json
 import math
@@ -55,22 +56,28 @@ async def listings(exchange: Literal["NSE","BSE"], response: Response):
     return cache[exchange][1]
 
 
+def epoch(value):
+    dt = datetime.fromisoformat(value)
+    return (dt if dt.tzinfo else dt.replace(tzinfo=IST)).timestamp()
+
+
 def snapshot(payload, key):
     for v in payload["data"].values():
         if (v.get("instrument_token") or v.get("instrument_key")) != key:
             continue
         price = float(v["last_price"])
-        ts = v.get("last_trade_time") or v.get("timestamp")
+        ts = v.get("last_trade_time")
+        if not ts: continue
         try:
             ts = float(ts)
             if ts > 1e11:
                 ts /= 1000
         except ValueError:
-            ts = datetime.fromisoformat(ts).timestamp()
-        if not (0 < price < math.inf and 0 < ts <= time.time()+60):
+            ts = epoch(ts)
+        if not (0 < price < math.inf and 0 < ts <= time.time()):
             continue
         prev = price-float(v["net_change"]) if v.get("net_change") is not None else 0
-        return dict(source="Upstox",price=price,asof=ts,change=(price/prev-1)*100 if prev>0 else None)
+        return dict(source="Upstox",book=book(v.get("depth")),price=price,asof=ts,change=(price/prev-1)*100 if prev>0 else None)
     return {}
 
 
@@ -79,7 +86,9 @@ async def detail(key: str, response: Response):
     if not KEY.fullmatch(key):
         raise HTTPException(422,"Invalid equity key")
     from backend.app.config import settings
-    token = settings.get_upstox_token.strip().strip(chr(34)+chr(39)).removeprefix("Bearer ")
+    token = (settings.get_upstox_token or "").strip().strip(chr(34)+chr(39)).removeprefix("Bearer ")
+    if not token.strip():
+        raise HTTPException(503,"Market data authentication unavailable")
     today = datetime.now(IST).date()
     code = quote(key,safe="")
     async with httpx.AsyncClient(base_url="https://api.upstox.com",timeout=9,
@@ -103,7 +112,7 @@ async def detail(key: str, response: Response):
     for payload in (past,session):
         for row in (payload.get("data") or {}).get("candles",[]) or []:
             try:
-                t = datetime.fromisoformat(row[0]).timestamp()
+                t = epoch(row[0])
                 o,h,l,c = map(float,row[1:5])
                 if 0 < l <= min(o,c) <= max(o,c) <= h < math.inf and t+300 <= time.time():
                     bars[t] = dict(time=t,open=o,high=h,low=l,close=c,source="UPSTOX")

@@ -5,6 +5,7 @@ Validates capital limits, drawdown thresholds, portfolio concentration,
 and individual trade risk before execution.
 """
 import logging
+import math
 from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
 
@@ -30,12 +31,12 @@ class RiskEngine:
 
     def __init__(
         self,
-        max_portfolio_risk_pct: float = 2.0,
+        max_portfolio_risk_pct: float = 0.25,
         max_drawdown_limit_pct: float = 5.0,
         max_position_size_pct: float = 10.0,
-        max_open_positions: int = 10,
+        max_open_positions: int = 3,
         max_symbol_concentration_pct: float = 20.0,
-        max_daily_loss_pct: float = 3.0,
+        max_daily_loss_pct: float = 1.0,
     ):
         self.max_portfolio_risk_pct = max_portfolio_risk_pct
         self.max_drawdown_limit_pct = max_drawdown_limit_pct
@@ -51,6 +52,8 @@ class RiskEngine:
         current_drawdown_pct: float = 0.0,
     ) -> Dict[str, Any]:
         """Validates simple individual order against drawdown and single-position size limits."""
+        if not all(map(math.isfinite,(account_balance,order_value,current_drawdown_pct))) or min(account_balance,order_value)<=0:
+            return {"passed":False,"reason":"Invalid account or order value"}
         if current_drawdown_pct >= self.max_drawdown_limit_pct:
             return {
                 "passed": False,
@@ -82,11 +85,22 @@ class RiskEngine:
         checks_passed = 0
 
         # Extract portfolio metrics
-        capital = float(portfolio_state.get("capital") or portfolio_state.get("available_capital") or 1000000.0)
-        initial_capital = float(portfolio_state.get("initial_capital") or capital)
-        net_worth = float(portfolio_state.get("net_worth") or capital)
+        try:
+            capital = float(portfolio_state.get("available_capital", portfolio_state.get("capital")))
+            initial_capital = float(portfolio_state.get("initial_capital", capital))
+            net_worth = float(portfolio_state.get("net_worth", capital))
+            daily = float(portfolio_state.get("daily_pnl", 0))
+            weekly = float(portfolio_state.get("weekly_pnl", 0))
+            streak = float(portfolio_state.get("consecutive_losses", 0))
+            if not all(map(math.isfinite,(capital,initial_capital,net_worth,daily,weekly,streak))) or min(capital,initial_capital,net_worth)<=0:
+                raise ValueError()
+        except (TypeError, ValueError):
+            return RiskValidationResult(passed=False,reason="Invalid capital or ledger metrics")
+        if daily <= -initial_capital*self.max_daily_loss_pct/100 or weekly <= -initial_capital*.02 or streak >= 3:
+            return RiskValidationResult(passed=False,reason="Paper loss limit reached")
         open_positions = portfolio_state.get("positions") or []
-        open_count = len(open_positions) if isinstance(open_positions, list) else int(portfolio_state.get("open_positions_count") or 0)
+        open_count = len(open_positions) if isinstance(open_positions, list) else 0
+        open_count = max(open_count, int(portfolio_state.get("open_positions_count") or 0))
 
         # Drawdown calculation
         drawdown_pct = 0.0
@@ -125,6 +139,8 @@ class RiskEngine:
 
         # 3. Available capital check
         checks_evaluated += 1
+        if not all(math.isfinite(v) and v > 0 for v in (capital_required,max_loss)):
+            return RiskValidationResult(passed=False,reason="Missing or invalid sizing")
         if capital_required > capital:
             failures.append(
                 f"Capital required (₹{capital_required:,.2f}) exceeds available liquidity (₹{capital:,.2f})"
@@ -160,7 +176,7 @@ class RiskEngine:
                 if isinstance(pos, dict) and pos.get("symbol") == symbol:
                     qty = float(pos.get("quantity") or 0)
                     price = float(pos.get("entry_price") or pos.get("ltp") or 0)
-                    existing_symbol_val += qty * price
+                    existing_symbol_val += abs(qty * price)
 
         max_symbol_val = capital * (self.max_symbol_concentration_pct / 100.0)
         if (existing_symbol_val + capital_required) > max_symbol_val:

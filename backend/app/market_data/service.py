@@ -31,7 +31,7 @@ class MarketDataService:
 
     def __init__(self):
         self.primary_provider_name = settings.active_broker_provider.upper()
-        self.allow_mock_fallback = settings.allow_mock_fallback and os.getenv("VERCEL_ENV") != "production"
+        self.allow_mock_fallback = settings.allow_mock_fallback and not settings.is_production and not os.getenv("VERCEL_ENV") and not os.getenv("VERCEL")
         
         self.mock_provider = DevMockProvider()
         self.upstox_provider = UpstoxProvider(
@@ -43,7 +43,7 @@ class MarketDataService:
             access_token=settings.dhan_access_token or ""
         )
 
-        self.active_provider: MarketDataProvider = self.mock_provider
+        self.active_provider: MarketDataProvider = self.upstox_provider
         self.universal_feed: UniversalMarketDataFeed = universal_feed
         self.is_live: bool = False
         self.status_code: str = "INITIALIZING"
@@ -123,7 +123,12 @@ class MarketDataService:
                 self.provider_mode = "UNAVAILABLE"
                 return False
 
-        # Default MOCK mode
+        if not self.allow_mock_fallback:
+            self.status_code = "CONFIGURATION_ERROR"
+            self.provider_mode = "UNAVAILABLE"
+            self.is_live = False
+            return False
+        # Explicit local simulation only
         self.active_provider = self.mock_provider
         await self.mock_provider.connect()
         self.is_live = False

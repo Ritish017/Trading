@@ -503,9 +503,9 @@ class SignalEngineConfig(BaseModel):
     min_opportunity_score: float = Field(default=60.0, description="Minimum score for grade C")
 
     # Position Sizing
-    capital: float = Field(default=1000000.0, description="Capital base (INR)")
-    risk_per_trade_pct: float = Field(default=1.0, description="Max risk per trade as % of capital")
-    max_positions: int = Field(default=5, description="Max concurrent positions")
+    capital: float = Field(default=100000.0, description="Capital base (INR)")
+    risk_per_trade_pct: float = Field(default=0.25, description="Max risk per trade as % of capital")
+    max_positions: int = Field(default=3, description="Max concurrent positions")
     max_portfolio_exposure_pct: float = Field(default=60.0, description="Max % of capital in positions")
 
     # Quality Thresholds for Grades

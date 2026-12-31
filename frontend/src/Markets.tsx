@@ -1,6 +1,7 @@
 import {useEffect,useMemo,useState} from 'react';
 import {RefreshCw,Search,ArrowUpRight,Star,ChartCandlestick,ChartLine,Layers,Newspaper,ShieldCheck} from 'lucide-react';
 import './markets.css';
+import {Desk,Status} from './Desk';
 
 const starter=[
   ['NIFTY 50','Nifty 50','NSE','N'],['BTC','Bitcoin','Crypto','₿'],['GOLD','Gold','MCX','Au'],
@@ -81,6 +82,7 @@ export default function Markets({initial}:{initial:string}){
   },[dirs]);
   const active=universe.find(a=>a[0]===ticker)||starter[0],crypto=active[2]==='Crypto',mcx=active[2]==='MCX';
   const external=ticker.includes('_EQ|');
+  const listingKey=external?ticker:active[6];
   const current=quotes[ticker],price=(a:string[])=>quotes[a[0]]?.price?currency(a)+fmt(quotes[a[0]].price):quotes[a[0]]?'—':a[4]&&a[0]!==ticker?'View':'…';
   const clean=(s:string)=>s.toUpperCase().replace(/[^A-Z0-9]/g,'');
   const needle=clean(search);
@@ -89,15 +91,19 @@ export default function Markets({initial}:{initial:string}){
   const listed=universe.filter(a=>matches(a,group)&&(!needle||clean([a[0],a[1],symbol(a),a[4],a[5],a[6],a[7],a[8]].join(' ')).includes(needle)))
   const rank=(a:string[])=>clean(symbol(a))===needle?0:clean(symbol(a)).startsWith(needle)?1:clean(a[1]).startsWith(needle)?2:3;
   if(needle)listed.sort((a,b)=>rank(a)-rank(b));
-  function choose(a:string[]){pick(a[0])}
+  function choose(a:string[]){
+    pick(a[0])
+    if(window.matchMedia('(max-width:760px)').matches)
+      requestAnimationFrame(()=>document.querySelector('.mfocus')?.scrollIntoView({block:'start'}))
+  }
   useEffect(()=>{more(40)},[group,search]);
   useEffect(()=>{
-    if(!external)return;
+    if(!listingKey)return;
     const ctrl=new AbortController();
-    const update=(v:any)=>{if(!ctrl.signal.aborted)q(prev=>({...prev,[ticker]:v}))};
-    get('listing-detail?key='+encodeURIComponent(ticker),ctrl.signal).then(update).catch(()=>update({bars:[]}));
+    const update=(v:any)=>{if(!ctrl.signal.aborted)q(prev=>({...prev,[listingKey]:v}))};
+    get('listing-detail?key='+encodeURIComponent(listingKey),ctrl.signal).then(update).catch(()=>update({bars:[]}));
     return ()=>ctrl.abort();
-  },[ticker,version]);
+  },[listingKey,version]);
   function pin(id:string){const a=stars.includes(id)?stars.filter(x=>x!==id):[...stars,id];star(a);try{localStorage.setItem('apex.pinned',JSON.stringify(a))}catch{}}
   useEffect(()=>{
     const ctrl=new AbortController(),signal=ctrl.signal;q({});
@@ -135,11 +141,12 @@ export default function Markets({initial}:{initial:string}){
   return <main className="markets">
     <div className="mbetween mtitle"><div><small>APEX &nbsp; / &nbsp; MARKET OVERVIEW</small><h1>{group==='All'?'All markets':group==='Crypto'?'Crypto markets':group==='MCX'?'Commodity futures':group==='ETFs'?'Exchange-traded funds':group==='NSE'||group==='BSE'?group+' listings':'Pinned markets'}</h1></div>
       <div className="mrow"><span className="badge">Snapshots · Read only</span><button onClick={()=>refresh(x=>x+1)}><RefreshCw size={15}/> Refresh</button></div></div>
+    <Status quotes={quotes} version={version}/>
     <div className="mstrip">{[universe[0],universe[1],universe[2],universe[4]].map(a=><button key={a[0]} onClick={()=>{filter('All');find('');pick(a[0])}} aria-pressed={a===active}>
       <span className="mbetween"><span>{a[1]}</span><small>{a[2]==='Crypto'?'USD · 24H':a[2]==='MCX'?'MCX · FUT':'NSE'}</small></span>
       <strong>{price(a)}</strong> <span className={tone(quotes[a[0]]?.change)}>{a[2]==='MCX'?' / 10g':sign(quotes[a[0]]?.change)}</span>
     </button>)}</div>
-    <div className="mgrid"><section className="mwatch"><h2>Market explorer</h2>
+    <div className="mgrid"><section className="mwatch" id="explorer"><h2>Market explorer</h2>
       <label><Search size={16}/><input placeholder="Name, ticker or ISIN" aria-label="Name, ticker or ISIN" value={search} onChange={e=>find(e.target.value)}/></label>
       <div className="mfilters">{['All','NSE','BSE','ETFs','Crypto','MCX','Pinned'].map(g=><button key={g} aria-pressed={g===group} onClick={()=>{filter(g);const a=universe.find(a=>matches(a,g)&&(!needle||clean(symbol(a))===needle));if(a)pick(a[0])}}>{g}</button>)}</div>
       <p role="status">{listed.length.toLocaleString('en-IN')} results · Select for price &amp; chart<br/>
@@ -150,7 +157,7 @@ export default function Markets({initial}:{initial:string}){
       </div>)} {listed.length>limit&&<button className="nextPage" onClick={()=>more(limit+40)}>Show more results</button>}{!listed.length&&<p>{group==='Pinned'?'Use the stars to pin markets.':!dirs.NSE||!dirs.BSE?'Loading exchange listings…':'No matches in this filter. Try All.'}</p>}</div>
       <p>Indian change vs previous close. ETF labels are inferred. Search All for untagged funds. Crypto uses 24h change. All times in IST.</p>
     </section>
-    <div className="mfocus"><section>
+    <div className="mfocus" id="chart"><section>
       <div className="mbetween"><div><small>{active[2]} &nbsp; / &nbsp; {crypto?'USD SPOT':mcx?'FUTURES':external?active[3]+' · '+ticker.split('|')[1]:'INR'}</small>
       <h2>{detail?.contract||active[1]} {crypto?'· '+ticker+'/USD':''}</h2></div>
       {bars?.length>1&&<div className="mrow">{[ChartLine,ChartCandlestick].map((Icon,i)=><button key={i} aria-label={i?'Candles':'Line'} aria-pressed={candles===!!i} onClick={()=>style(!!i)}><Icon size={18}/></button>)}</div>}</div>
@@ -166,7 +173,15 @@ export default function Markets({initial}:{initial:string}){
         </div>:<div className="mempty">{(!current||(!external&&!crypto&&bars===null))?'Loading history…':'Verified history unavailable for this instrument.'}</div>}
       <p>{crypto?'Kraken · Last 96 completed 15-minute bars':bars?.length>1?(bars.some((b:any)=>b.source==='YAHOO_FINANCE')?'Yahoo Finance · Delayed 5-minute history':'Upstox · 5-minute history'):'Upstox snapshot'} · Refresh for updates. Quotes can reflect the previous session.</p>
     </section>
+    <Desk key={ticker} bars={bars} crypto={crypto} detail={listingKey?quotes[listingKey]:detail} cash={!!listingKey}/>
     <div className="mtools">{tools.map(([href,name,note,Icon])=><a key={name} href={href}><div className="mbetween"><Icon size={19}/><ArrowUpRight size={16}/></div><strong>{name}</strong><p>{note}</p></a>)}</div>
     </div></div>
+    <nav className="quick" aria-label="Dashboard shortcuts">
+      <button onClick={()=>window.scrollTo(0,0)}>Overview</button>
+      <button onClick={()=>document.getElementById('explorer')?.scrollIntoView()}>Search</button>
+      <button onClick={()=>document.getElementById('chart')?.scrollIntoView()}>Chart</button>
+      <button onClick={()=>document.getElementById('research')?.scrollIntoView()}>Research</button>
+      <a href="/expiry.html">Options</a>
+    </nav>
   </main>
 }

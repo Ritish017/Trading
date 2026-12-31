@@ -3184,9 +3184,16 @@ async def paper_trade_from_signal(
 
     # 7. Order Construction
     side = "BUY" if sig_dir == "LONG" else "SELL"
-    quantity = req.quantity_override or (
-        signal.position_size.quantity if signal.position_size else 1
-    )
+    sizing = signal.position_size
+    if not sizing or sizing.quantity < 1 or sig_dir not in ("LONG","SHORT"):
+        raise HTTPException(422, "RISK_BLOCKED: verified position size required")
+    quantity = sizing.quantity if req.quantity_override is None else req.quantity_override
+    lot = sizing.lot_size if sizing.lot_size is not None else 1
+    if lot < 1 or quantity < 1 or quantity > sizing.quantity or quantity % lot:
+        raise HTTPException(422, "RISK_BLOCKED: invalid quantity or lot")
+    modeled_loss = quantity * (abs(signal.entry - stop_price) + signal.entry * .003)
+    if not (0 < modeled_loss <= min(sizing.max_risk_amount, sizing.capital * .0025)):
+        raise HTTPException(422, "RISK_BLOCKED: amount exceeds modeled risk")
 
     order_req = PaperOrderRequest(
         symbol=signal.symbol,

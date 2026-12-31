@@ -196,10 +196,10 @@ export default function App(): React.ReactElement {
             </div>
             <div>
               <h1 className="text-xs font-bold tracking-wide text-text-primary">
-                CRYPTO LABS & INTELLIGENCE
+                Crypto simulator
               </h1>
               <p className="text-[9px] font-mono text-text-muted">
-                QUANTITATIVE TELEMETRY & ADVISORY SYSTEM
+                <a href="/#crypto" className="text-accent-amber">← APEX · Crypto</a>
               </p>
             </div>
           </div>

@@ -41,15 +41,15 @@ export const TerminalHeader: React.FC<TerminalHeaderProps> = ({
         <div>
           <div className="flex items-center space-x-2">
             <span className="font-extrabold text-lg text-white tracking-tight">
-              Apex<span className="text-orange-400">NSE</span>
+              India terminal
             </span>
             <span className="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-amber-500/10 text-amber-400 border border-amber-500/30">
-              QUANT LAB V2.5
+              NSE / BSE
             </span>
           </div>
           <p className="text-[10px] text-stone-400 font-medium flex items-center space-x-1.5">
             <ShieldCheck className="w-3 h-3 text-emerald-400" />
-            <span>NSE/BSE Data Engine • IST Session (09:15 - 15:30)</span>
+            <span>Regular session · 09:15–15:30 IST</span>
           </p>
         </div>
       </div>

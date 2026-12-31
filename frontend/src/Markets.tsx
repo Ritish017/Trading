@@ -30,7 +30,7 @@ function Graph({bars,candles}:{bars:any[],candles:boolean}){
   const top=Math.max(...bars.map(b=>b.high)),bottom=Math.min(...bars.map(b=>b.low));
   const x=(n:number)=>8+n*682/(bars.length-1),y=(n:number)=>14+230*(top-n)/(top-bottom||1);
   const points=bars.map((b,j)=>x(j)+','+y(b.close)).join(' ');
-  const color=bars[bars.length-1].close>=bars[0].open?'#53dec0':'#ff8b86';
+  const color=bars[bars.length-1].close>=bars[0].open?'#34d399':'#fb7185';
   return <div className="mgraph">
     <div className="mohlc"><span>{stamp(bar.time)}</span>{['open','high','low','close'].map(k=><span key={k}>{k.toUpperCase()[0]} <b>{fmt(bar[k])}</b></span>)}</div>
     <div className="mplot">
@@ -38,8 +38,8 @@ function Graph({bars,candles}:{bars:any[],candles:boolean}){
      onPointerMove={e=>{const r=e.currentTarget.getBoundingClientRect();set(Math.round(Math.max(0,Math.min(1,((e.clientX-r.left)/r.width*700-8)/682))*(bars.length-1)))}}
      onPointerLeave={()=>set(null)}>
       <defs><linearGradient id="area" x2="0%" y2="100%"><stop stopColor={color} stopOpacity=".25"/><stop offset="1" stopColor={color} stopOpacity="0"/></linearGradient></defs>
-      {[14,71.5,129,186.5,244].map(h=><path key={h} d={'M0 '+h+' H700'} stroke="#29323d" strokeDasharray="4 5"/>)}
-      {candles?bars.map((b,j)=><g key={j} stroke={b.close>=b.open?'#53dec0':'#ff8b86'}>
+      {[14,71.5,129,186.5,244].map(h=><path key={h} d={'M0 '+h+' H700'} stroke="#383a47" strokeDasharray="4 5"/>)}
+      {candles?bars.map((b,j)=><g key={j} stroke={b.close>=b.open?'#34d399':'#fb7185'}>
         <line x1={x(j)} x2={x(j)} y1={y(b.high)} y2={y(b.low)}/>
         <line x1={x(j)} x2={x(j)} y1={y(b.open)} y2={y(b.close)+.2} strokeWidth={430/bars.length}/>
       </g>):<><polygon points={'8,260 '+points+' 690,260'} fill="url(#area)"/><polyline points={points} fill="none" stroke={color} strokeWidth="2.5" vectorEffect="non-scaling-stroke"/></>}
@@ -58,6 +58,7 @@ export default function Markets({initial}:{initial:string}){
   const [limit,more]=useState(40);
   useEffect(()=>{
     const ctrl=new AbortController();
+    if(initial!=='All')return;
     for(const ex of ['NSE','BSE']){
       get('listings/'+ex,ctrl.signal).then(rows=>{
         if(!ctrl.signal.aborted)save(prev=>({...prev,[ex]:Array.isArray(rows)?rows:[]}));
@@ -87,7 +88,7 @@ export default function Markets({initial}:{initial:string}){
   const clean=(s:string)=>s.toUpperCase().replace(/[^A-Z0-9]/g,'');
   const needle=clean(search);
   const symbol=(a:string[])=>a[4]!==undefined?a[3]:a[0].split('.')[0];
-  const matches=(a:string[],g:string)=>g==='All'||(g==='Pinned'?stars.includes(a[0]):g==='ETFs'?a[4]==='ETF':a[2]===g);
+  const matches=(a:string[],g:string)=>g==='All'||(g==='Pinned'?stars.includes(a[0])&&(initial==='All'||a[2]===initial):g==='ETFs'?a[4]==='ETF':a[2]===g);
   const listed=universe.filter(a=>matches(a,group)&&(!needle||clean([a[0],a[1],symbol(a),a[4],a[5],a[6],a[7],a[8]].join(' ')).includes(needle)))
   const rank=(a:string[])=>clean(symbol(a))===needle?0:clean(symbol(a)).startsWith(needle)?1:clean(a[1]).startsWith(needle)?2:3;
   if(needle)listed.sort((a,b)=>rank(a)-rank(b));
@@ -137,25 +138,32 @@ export default function Markets({initial}:{initial:string}){
   },[ticker,version]);
   const bars=crypto||external?current?.bars:history?.ticker===ticker?history.data:null;
   const detail=current?.price?current:null;
-  const tools=[['/expiry.html','Options lab','Build spreads and inspect expiry risk',Layers],['#today','Market briefing','Read news and market context',Newspaper],['#setup','Trading setup','Review watchlists and paper controls',ShieldCheck]] as const;
+  const tools=[['#options','Options lab','Build spreads and inspect expiry risk',Layers],['#today','Market briefing','Read news and market context',Newspaper],['#setup','Trading setup','Review watchlists and paper controls',ShieldCheck]] as const;
   return <main className="markets">
-    <div className="mbetween mtitle"><div><small>APEX &nbsp; / &nbsp; MARKET OVERVIEW</small><h1>{group==='All'?'All markets':group==='Crypto'?'Crypto markets':group==='MCX'?'Commodity futures':group==='ETFs'?'Exchange-traded funds':group==='NSE'||group==='BSE'?group+' listings':'Pinned markets'}</h1></div>
+    <div className="mbetween mtitle"><div><small>Market overview</small><h1>{group==='All'?'All markets':group==='Crypto'?'Crypto markets':group==='MCX'?'Commodity futures':group==='ETFs'?'Exchange-traded funds':group==='NSE'||group==='BSE'?group+' listings':'Pinned markets'}</h1></div>
       <div className="mrow"><span className="badge">Snapshots · Read only</span><button onClick={()=>refresh(x=>x+1)}><RefreshCw size={15}/> Refresh</button></div></div>
     <Status quotes={quotes} version={version}/>
-    <div className="mstrip">{[universe[0],universe[1],universe[2],universe[4]].map(a=><button key={a[0]} onClick={()=>{filter('All');find('');pick(a[0])}} aria-pressed={a===active}>
+    <div className="mstrip" data-group={initial}>{(initial==='All'?[universe[0],universe[1],universe[2],universe[4]]:starter.map((_,i)=>universe[i]).filter(a=>a[2]===initial)).map(a=><button key={a[0]} onClick={()=>{filter(initial);find('');choose(a)}} aria-pressed={a===active}>
       <span className="mbetween"><span>{a[1]}</span><small>{a[2]==='Crypto'?'USD · 24H':a[2]==='MCX'?'MCX · FUT':'NSE'}</small></span>
       <strong>{price(a)}</strong> <span className={tone(quotes[a[0]]?.change)}>{a[2]==='MCX'?' / 10g':sign(quotes[a[0]]?.change)}</span>
     </button>)}</div>
+    <nav className="quick" aria-label="Dashboard shortcuts">
+      <button onClick={()=>window.scrollTo(0,0)}>Overview</button>
+      <button onClick={()=>document.getElementById('explorer')?.scrollIntoView()}>Search</button>
+      <button onClick={()=>document.getElementById('chart')?.scrollIntoView()}>Chart</button>
+      <button onClick={()=>document.getElementById('research')?.scrollIntoView()}>Research</button>
+      
+    </nav>
     <div className="mgrid"><section className="mwatch" id="explorer"><h2>Market explorer</h2>
       <label><Search size={16}/><input placeholder="Name, ticker or ISIN" aria-label="Name, ticker or ISIN" value={search} onChange={e=>find(e.target.value)}/></label>
-      <div className="mfilters">{['All','NSE','BSE','ETFs','Crypto','MCX','Pinned'].map(g=><button key={g} aria-pressed={g===group} onClick={()=>{filter(g);const a=universe.find(a=>matches(a,g)&&(!needle||clean(symbol(a))===needle));if(a)pick(a[0])}}>{g}</button>)}</div>
+      <div className="mfilters">{(initial==='All'?['All','NSE','BSE','ETFs','Crypto','MCX','Pinned']:[initial,'Pinned']).map(g=><button key={g} aria-pressed={g===group} onClick={()=>{filter(g);const a=universe.find(a=>matches(a,g)&&(!needle||clean(symbol(a))===needle));if(a)pick(a[0])}}>{g}</button>)}</div>
       <p role="status">{listed.length.toLocaleString('en-IN')} results · Select for price &amp; chart<br/>
-      {['NSE','BSE'].map(ex=><span key={ex}>{ex} {dirs[ex]?.length?.toLocaleString('en-IN')|| (dirs[ex]?'unavailable · retry with Refresh':'loading…')} &nbsp;</span>)}</p>
+      {initial==='All'&&['NSE','BSE'].map(ex=><span key={ex}>{ex} {dirs[ex]?.length?.toLocaleString('en-IN')|| (dirs[ex]?'unavailable · retry with Refresh':'loading…')} &nbsp;</span>)}</p>
       <div className="mlist" key={group+search}>{listed.slice(0,limit).map(a=><div className="mitem" key={a[0]} data-selected={a===active}>
         <button aria-label={'Pin '+a[1]} aria-pressed={stars.includes(a[0])} onClick={()=>pin(a[0])}><Star size={14} fill={stars.includes(a[0])?'currentColor':'none'}/></button>
         <button onClick={()=>choose(a)}><span>{a[4]!==undefined?symbol(a):a[1]}<small>{a[2]} · {a[4]!==undefined?a[1]:symbol(a)}</small></span><span>{price(a)}<small className={tone(quotes[a[0]]?.change)}>{a[2]==='MCX'?'Futures':!quotes[a[0]]&&a[4]?a[4]:sign(quotes[a[0]]?.change)}</small></span></button>
       </div>)} {listed.length>limit&&<button className="nextPage" onClick={()=>more(limit+40)}>Show more results</button>}{!listed.length&&<p>{group==='Pinned'?'Use the stars to pin markets.':!dirs.NSE||!dirs.BSE?'Loading exchange listings…':'No matches in this filter. Try All.'}</p>}</div>
-      <p>Indian change vs previous close. ETF labels are inferred. Search All for untagged funds. Crypto uses 24h change. All times in IST.</p>
+      <p>{initial==='All'?'Indian change vs previous close. ETF labels are inferred. Search All for untagged funds. Crypto uses 24h change.':initial==='Crypto'?'USD spot · Change over 24 hours.':'MCX futures · Check the contract and unit.'} All times in IST.</p>
     </section>
     <div className="mfocus" id="chart"><section>
       <div className="mbetween"><div><small>{active[2]} &nbsp; / &nbsp; {crypto?'USD SPOT':mcx?'FUTURES':external?active[3]+' · '+ticker.split('|')[1]:'INR'}</small>
@@ -176,12 +184,6 @@ export default function Markets({initial}:{initial:string}){
     <Desk key={ticker} bars={bars} crypto={crypto} detail={listingKey?quotes[listingKey]:detail} cash={!!listingKey}/>
     <div className="mtools">{tools.map(([href,name,note,Icon])=><a key={name} href={href}><div className="mbetween"><Icon size={19}/><ArrowUpRight size={16}/></div><strong>{name}</strong><p>{note}</p></a>)}</div>
     </div></div>
-    <nav className="quick" aria-label="Dashboard shortcuts">
-      <button onClick={()=>window.scrollTo(0,0)}>Overview</button>
-      <button onClick={()=>document.getElementById('explorer')?.scrollIntoView()}>Search</button>
-      <button onClick={()=>document.getElementById('chart')?.scrollIntoView()}>Chart</button>
-      <button onClick={()=>document.getElementById('research')?.scrollIntoView()}>Research</button>
-      <a href="/expiry.html">Options</a>
-    </nav>
+
   </main>
 }

@@ -126,7 +126,7 @@ export default function MarketBriefing() {
   );
 
   return <main className="apex-brief">
-    <h1>Today</h1>
+    <h1>Market briefing</h1>
     <p>Completed market sessions in India and on Kraken. Crypto days end at 00:00 UTC.</p>
     <form className="apex-brief-controls" onSubmit={(event) => {
       event.preventDefault();

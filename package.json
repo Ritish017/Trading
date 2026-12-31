@@ -5,6 +5,7 @@
     "test:data": "node --test frontend/tests/test_market_data_contract.mjs",
     "test:ui": "node --test frontend/tests/test_workspace_playwright.mjs",
     "build": "npm run build --prefix frontend && node -e \"require('node:fs').mkdirSync('frontend/dist/crypto/assets', { recursive: true })\" && npm run build --prefix crypto -- --base=/crypto/ --outDir ../frontend/dist/crypto",
-    "build:production": "npm ci --prefix frontend && npm ci --prefix crypto && npm run build"
+    "build:production": "npm ci --prefix frontend && npm ci --prefix crypto && npm run build",
+    "postbuild": "node -e \"if(process.env.VERCEL_ENV==='preview')require('node:fs').copyFileSync('frontend/tests-layout.html','frontend/dist/layout-check.html')\""
   }
 }

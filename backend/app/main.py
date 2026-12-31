@@ -83,10 +83,10 @@ from backend.app.signal_engine.nifty_derivatives_bot import NiftyDerivativesBot
 news_sentiment_engine = NewsSentimentEngine(api_key=settings.gemini_api_key)
 nifty_derivatives_bot = NiftyDerivativesBot(
     market_data_service=market_data_service,
-    paper_engine=PaperTradingEngine(initial_capital=settings.default_paper_capital),
+    paper_engine=paper_engine,
     news_engine=news_sentiment_engine,
-    daily_loss_limit_pct=2.0,
-    risk_per_trade_pct=1.0,
+    daily_loss_limit_pct=1.0,
+    risk_per_trade_pct=0.25,
     initial_capital=settings.default_paper_capital,
 )
 bot_scan_task: Optional[asyncio.Task] = None
@@ -165,8 +165,7 @@ async def app_lifespan(app: FastAPI):
         except Exception as e:
             logger.warning(f"WebSocket background feed non-fatal warning: {e}")
 
-        # Start autonomous NIFTY derivatives background scanner
-        bot_scan_task = asyncio.create_task(_nifty_bot_autonomous_loop())
+        # Legacy synthetic derivatives worker stays disabled.
 
         yield
     finally:
@@ -2552,7 +2551,12 @@ class PaperCopilotRequest(BaseModel):
     is_skeptic_mode: Optional[bool] = False
 
 
-@app.post("/api/paper/copilot")
+def require_primary(auth: AccountContext = Depends(verify_api_key)):
+    authorize_account_access(auth, "primary_personal_account")
+    return auth
+
+
+@app.post("/api/paper/copilot", dependencies=[Depends(require_primary)])
 async def paper_copilot(req: PaperCopilotRequest):
     """Evidence-grounded Paper Trading Copilot."""
     res = await paper_copilot_agent.answer(
@@ -2567,7 +2571,7 @@ async def paper_copilot(req: PaperCopilotRequest):
     return res
 
 
-@app.post("/api/paper/challenge")
+@app.post("/api/paper/challenge", dependencies=[Depends(require_primary)])
 async def challenge_paper_signal(req: PaperCopilotRequest):
     """Skeptic Mode: Challenges paper signal rules, friction drag, and model drift."""
     res = await paper_copilot_agent.answer(
@@ -3180,9 +3184,16 @@ async def paper_trade_from_signal(
 
     # 7. Order Construction
     side = "BUY" if sig_dir == "LONG" else "SELL"
-    quantity = req.quantity_override or (
-        signal.position_size.quantity if signal.position_size else 1
-    )
+    sizing = signal.position_size
+    if not sizing or sizing.quantity < 1 or sig_dir not in ("LONG","SHORT"):
+        raise HTTPException(422, "RISK_BLOCKED: verified position size required")
+    quantity = sizing.quantity if req.quantity_override is None else req.quantity_override
+    lot = sizing.lot_size if sizing.lot_size is not None else 1
+    if lot < 1 or quantity < 1 or quantity > sizing.quantity or quantity % lot:
+        raise HTTPException(422, "RISK_BLOCKED: invalid quantity or lot")
+    modeled_loss = quantity * (abs(signal.entry - stop_price) + signal.entry * .003)
+    if not (0 < modeled_loss <= min(sizing.max_risk_amount, sizing.capital * .0025)):
+        raise HTTPException(422, "RISK_BLOCKED: amount exceeds modeled risk")
 
     order_req = PaperOrderRequest(
         symbol=signal.symbol,
@@ -3243,48 +3254,11 @@ async def get_signal_performance():
 
 
 @app.get("/api/signals/futures/{symbol}")
-async def get_futures_decision(symbol: str, direction: str = "LONG"):
-    """
-    Evaluates underlying symbol and available futures metrics for trade decision:
-    BUY FUTURE, SELL FUTURE, or NO TRADE.
-    """
-    from backend.app.signal_engine.futures_engine import FuturesEngine
-    quote = await market_data_service.get_quote(symbol)
-    ltp = float(quote.get("ltp", 100.0)) if quote else 100.0
-    res = FuturesEngine.analyze(
-        underlying_symbol=symbol,
-        underlying_direction=direction.upper(),
-        underlying_price=ltp,
-        futures_price=ltp * 1.002,
-        dte=15,
-        volume=60000,
-        oi=500000,
-        oi_change_pct=2.5,
-        lot_size=250,
-        margin_per_lot=150000.0,
-        stop_loss_pts=ltp * 0.015,
-        target_pts=ltp * 0.03,
-    )
-    return res.to_dict()
-
-
 @app.get("/api/signals/options/{symbol}")
-async def get_options_decision(symbol: str, direction: str = "LONG"):
-    """
-    Evaluates underlying symbol and option chain for contract/spread trade decision:
-    BUY CALL, BUY PUT, BULL CALL SPREAD, BEAR PUT SPREAD, or NO TRADE.
-    """
-    from backend.app.signal_engine.options_engine import OptionsEngine
-    quote = await market_data_service.get_quote(symbol)
-    ltp = float(quote.get("ltp", 100.0)) if quote else 100.0
-    res = OptionsEngine.evaluate(
-        underlying_symbol=symbol,
-        underlying_direction=direction.upper(),
-        underlying_price=ltp,
-        target_price=ltp * 1.03 if direction.upper() == "LONG" else ltp * 0.97,
-        stop_loss_price=ltp * 0.985 if direction.upper() == "LONG" else ltp * 1.015,
-    )
-    return res.to_dict()
+async def unavailable_derivative_decision(symbol: str, direction: str = "LONG"):
+    # Expiry, lot, executable prices and margin must all be verified before sizing.
+    raise HTTPException(503, detail={"status": "DATA_UNAVAILABLE",
+        "reason": "Contract data unverified. Use the expiry calculator for scenarios only."})
 
 
 @app.get("/api/signals/outcomes")
@@ -3402,7 +3376,7 @@ class NiftyBotToggleRequest(BaseModel):
     enabled: bool
 
 
-@app.get("/api/nifty-bot/status")
+@app.get("/api/nifty-bot/status", dependencies=[Depends(require_primary)])
 async def get_nifty_bot_status():
     """
     Returns real-time state, active strategy, regime, Greeks, sentiment score,
@@ -3411,7 +3385,7 @@ async def get_nifty_bot_status():
     return nifty_derivatives_bot.get_bot_status()
 
 
-@app.get("/api/nifty-bot/circuit-breaker")
+@app.get("/api/nifty-bot/circuit-breaker", dependencies=[Depends(require_primary)])
 async def get_nifty_bot_circuit_breaker():
     """
     Returns stateful institutional circuit breaker telemetry ported from claude-trading-skills:
@@ -3420,17 +3394,20 @@ async def get_nifty_bot_circuit_breaker():
     return nifty_derivatives_bot.circuit_breaker.get_status_dict()
 
 
-@app.post("/api/nifty-bot/scan")
+@app.post("/api/nifty-bot/scan", dependencies=[Depends(require_primary)])
 async def run_nifty_bot_scan(force_scan: bool = Query(default=True)):
+    raise HTTPException(503, "Legacy scan disabled pending verified contract metadata")
     """
     Triggers an on-demand quantitative scan and potential paper execution cycle
     across spot, futures basis, options Greeks, and news catalysts.
     """
-    return await nifty_derivatives_bot.scan_and_evaluate(force_scan=force_scan)
 
 
-@app.post("/api/nifty-bot/toggle")
+
+@app.post("/api/nifty-bot/toggle", dependencies=[Depends(require_primary)])
 async def toggle_nifty_bot(req: NiftyBotToggleRequest):
+    if req.enabled:
+        raise HTTPException(403, "Automatic execution disabled")
     """
     Arms or disarms autonomous market-hours execution for the NIFTY bot.
     """
@@ -3476,7 +3453,7 @@ class InstaBoxDeployRequest(BaseModel):
     amd_api_key: Optional[str] = None
 
 
-@app.get("/api/nifty-bot/rules")
+@app.get("/api/nifty-bot/rules", dependencies=[Depends(require_primary)])
 async def get_nifty_bot_rules():
     """Returns dynamic trading rules synthesized by J.A.R.V.I.S."""
     rules = [r.model_dump() for r in nifty_derivatives_bot.rule_engine.rules.values()]
@@ -3487,14 +3464,14 @@ async def get_nifty_bot_rules():
     }
 
 
-@app.post("/api/nifty-bot/rules/evolve")
+@app.post("/api/nifty-bot/rules/evolve", dependencies=[Depends(require_primary)])
 async def evolve_nifty_bot_rules():
     """Triggers J.A.R.V.I.S. reflection & rule synthesis via Gemini Pro."""
     result = await nifty_derivatives_bot.rule_engine.evolve_rules_with_gemini()
     return result
 
 
-@app.post("/api/nifty-bot/rules/toggle/{rule_id}")
+@app.post("/api/nifty-bot/rules/toggle/{rule_id}", dependencies=[Depends(require_primary)])
 async def toggle_nifty_bot_rule(rule_id: str):
     """Enables or pauses a specific dynamic trading rule."""
     rule = nifty_derivatives_bot.rule_engine.toggle_rule(rule_id)
@@ -3503,7 +3480,7 @@ async def toggle_nifty_bot_rule(rule_id: str):
     return {"rule_id": rule_id, "status": rule.status, "rule": rule.model_dump()}
 
 
-@app.get("/api/nifty-bot/journal")
+@app.get("/api/nifty-bot/journal", dependencies=[Depends(require_primary)])
 async def get_nifty_bot_journal():
     """Returns J.A.R.V.I.S. persistent trade memory journal."""
     entries = [e.model_dump() for e in nifty_derivatives_bot.rule_engine.journal]
@@ -3529,8 +3506,10 @@ async def get_ai_models():
     }
 
 
-@app.post("/api/ai/set-key")
+@app.post("/api/ai/set-key", dependencies=[Depends(require_primary)])
 async def set_ai_key(req: GeminiKeyRequest):
+    if settings.is_production or os.getenv("VERCEL") or os.getenv("VERCEL_ENV"):
+        raise HTTPException(403, "Configure provider keys on the server")
     """Dynamically updates Gemini and AMD Token Lab credentials and provider routing."""
     updated = []
     if req.api_key and req.api_key.strip():

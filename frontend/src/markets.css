@@ -51,3 +51,36 @@
 .mwatch p[role=status]{margin:8px 14px}
 .markets .nextPage{width:100%;padding:15px;color:#73e4c9;background:#182936}
 @media(max-width:760px){.mlist{max-height:255px}.mitem button:first-child{padding:16px 13px}.mfilters button{min-height:36px}}
+.pulse,.desk{margin-top:15px}
+.pulse{color:#b8cbde;border-block:1px solid #243040;font-size:13px}
+.pulse summary,.desk summary{cursor:pointer;padding:12px 0}
+.pulse summary{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.pulse summary span{margin-left:auto;color:#96ccec}
+.pulse b{color:#efc681;font-weight:500}
+.numbers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:15px 0}
+.numbers>div,.numbers label{padding:12px;background:#0b141f;border-radius:9px;overflow-wrap:anywhere}
+.numbers strong{display:block;margin-top:4px;font-size:16px;color:#ebf4ff}
+.desk .mfilters{justify-content:start;margin:12px 0;padding:0}
+.desk .mfilters button,.desk select,.desk input[type=number]{display:flex;align-items:center;gap:6px;padding:10px;border:1px solid #334259;border-radius:8px}
+.desk select,.desk input[type=number]{width:100%;min-width:0;background:#101b2a;color:#eff6fc}
+.desk input[type=number]{margin-top:6px}
+.desk input[type=range]{display:block;width:100%;height:32px;accent-color:#4edcc0}
+.desk label{display:block;color:#bacae0;font-size:13px}
+.desk p{line-height:1.6;font-size:13px}
+.desk .options{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+.ladder{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:right;font-size:13px;overflow-wrap:anywhere}
+.ladder>div{display:contents}
+.depthbar{margin:16px 0 10px;height:5px;background:#ec8589}
+.depthbar div{height:100%;background:#51daba}
+.quick{display:none}
+@media(max-width:760px){
+.markets{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+.quick{position:fixed;bottom:0;left:0;right:0;z-index:25;display:flex;background:#101b27;border-top:1px solid #30465c;padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -5px 18px #070b1166}
+.quick button,.quick a{display:grid;place-items:center;flex:1;font-weight:600;font-size:12px;min-height:54px}
+.quick button:focus,.quick button:hover{color:#73e4c9;background:#153033}
+.numbers{gap:5px}.numbers>div,.numbers label{padding:8px}.numbers strong{font-size:14px}
+.desk .mfilters button{font-size:12px;min-height:44px;padding:7px}
+.desk .options{grid-template-columns:1fr}.desk select{min-height:44px}
+.desk input[type=number]{padding:5px;min-height:40px}
+.pulse summary{font-size:12px}.mfocus,.mwatch,.desk{scroll-margin-top:8px}
+}

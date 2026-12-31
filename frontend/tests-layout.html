@@ -1,0 +1,10 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terminal layout checks</title>
+<style>body{margin:0;background:#35363f}iframe{border:none;display:block;max-width:100%}</style>
+<iframe title="Terminal" width="390" height="844" src="/"></iframe>
+<script>
+const frame=document.querySelector('iframe')
+const width=new URLSearchParams(location.search).get('width')
+if(['320','360','390','430','768','844','1024'].includes(width))frame.width=width
+</script>

@@ -4,7 +4,7 @@
   "functions": {
     "api/*.py": {
       "includeFiles": "backend/**",
-      "excludeFiles": "{frontend/**,docs/**,scripts/**,.agents/**,backend/tests/**,backend/data/cache/**,logs/**,*.db,*.png,*.jpg,*.jpeg}"
+      "excludeFiles": "{crypto/**,tools/**,frontend/**,docs/**,scripts/**,.agents/**,backend/tests/**,backend/data/cache/**,logs/**,*.db,*.png,*.jpg,*.jpeg}"
     }
   },
   "rewrites": [

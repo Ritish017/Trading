@@ -56,65 +56,36 @@ class PositionSizingEngine:
         Compute position sizing for a signal.
         Returns PositionSizing or None if sizing cannot be computed.
         """
-        if entry_price <= 0 or stop_price <= 0:
+        capital = config.capital if available_capital is None else available_capital
+        lot = 1 if lot_size is None else lot_size
+        pct, exposure = config.risk_per_trade_pct, config.max_portfolio_exposure_pct
+        if type(lot) is not int or lot < 1 or direction not in ("LONG", "SHORT"):
             return None
-
-        capital = available_capital or config.capital
-        if capital <= 0:
+        if not all(isinstance(n, (int,float)) and math.isfinite(n) and n > 0
+                   for n in (capital, entry_price, stop_price, pct, exposure)):
             return None
-
-        if direction == "LONG":
-            risk_per_share = entry_price - stop_price
-        else:  # SHORT
-            risk_per_share = stop_price - entry_price
-
-        if risk_per_share <= 0:
-            logger.warning(
-                "Position sizing: risk per share is zero or negative "
-                f"(entry={entry_price}, stop={stop_price}, direction={direction})"
-            )
+        distance = (entry_price-stop_price) * (1 if direction=="LONG" else -1)
+        if distance <= 0 or exposure > 100 or pct > 100:
             return None
-
-        # Compute maximum allowable risk amount
-        max_risk_amount = capital * (config.risk_per_trade_pct / 100)
-
-        # Compute raw quantity
-        raw_qty = max_risk_amount / risk_per_share
-
-        # Round down to nearest whole share
-        quantity = int(math.floor(raw_qty))
-
-        # Apply lot size constraint for F&O
-        if lot_size and lot_size > 1:
-            quantity = max(lot_size, int(math.floor(raw_qty / lot_size)) * lot_size)
-            sizing_notes = f"Rounded to lot size {lot_size}"
-        else:
-            sizing_notes = None
-
-        if quantity < 1:
-            # Position too small — common when stop is very tight and capital is limited
-            # Try allocating minimum 1 share and see if it exceeds risk limits
-            quantity = 1
-            sizing_notes = "Minimum 1 share (risk per share exceeds max risk budget)"
-
-        capital_required = round(quantity * entry_price, 2)
-        maximum_loss = round(quantity * risk_per_share, 2)
-
-        # Validate capital required doesn't exceed available
-        max_position_capital = capital * (config.max_portfolio_exposure_pct / 100 / max(1, 3))
-        if capital_required > max_position_capital:
-            # Scale down to fit within single position limit
-            quantity = max(1, int(math.floor(max_position_capital / entry_price)))
-            if lot_size and lot_size > 1:
-                quantity = max(lot_size, int(math.floor(quantity / lot_size)) * lot_size)
-            capital_required = round(quantity * entry_price, 2)
-            maximum_loss = round(quantity * risk_per_share, 2)
-            sizing_notes = (sizing_notes or "") + " Position scaled to fit single-position capital limit."
+        # Paper model only. Reserve 20 bps for friction and 10 bps for gaps.
+        risk_per_share = distance + entry_price * 0.003
+        pct = min(pct, 0.25)
+        max_risk_amount = capital * pct / 100
+        limit = capital * min(0.10, exposure / 300)
+        raw = min(max_risk_amount / risk_per_share, limit / entry_price)
+        if not math.isfinite(raw):
+            return None
+        quantity = math.floor(raw / lot) * lot
+        capital_required = quantity * entry_price
+        maximum_loss = quantity * risk_per_share
+        if not quantity or maximum_loss > max_risk_amount or capital_required > limit:
+            return None
+        sizing_notes = "Paper estimate includes 30 bps reserve. Actual losses may exceed it."
 
         return PositionSizing(
             method="FIXED_RISK",
             capital=round(capital, 2),
-            risk_per_trade_pct=config.risk_per_trade_pct,
+            risk_per_trade_pct=pct,
             max_risk_amount=round(max_risk_amount, 2),
             entry_price=round(entry_price, 2),
             stop_price=round(stop_price, 2),

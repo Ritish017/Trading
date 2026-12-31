@@ -864,7 +864,7 @@ export default function App({ accessRevision = 0, watchlist = "" }: { accessRevi
         onOpenAIIntelligence={() => setActivePage('intelligence')}
         onOpenPaperTrading={() => setActivePage('portfolio')}
         onOpenCloudDeploy={() => setActivePage('derivatives')}
-        onOpenCommodities={() => setActivePage('intelligence')}
+        onOpenCommodities={() => {window.location.hash='commodities'}}
       />
 
       {/* 3. Navigation Workspaces Tab Bar */}

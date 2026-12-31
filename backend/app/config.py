@@ -31,7 +31,7 @@ class Settings(BaseSettings):
 
     # Broker & Upstox Market Data Settings
     active_broker_provider: str = "UPSTOX" # UPSTOX, FYERS, DHAN, MOCK
-    allow_mock_fallback: bool = True
+    allow_mock_fallback: bool = False
     upstox_enabled: bool = True
     upstox_analytics_token: Optional[str] = None
     upstox_base_url: str = "https://api.upstox.com"

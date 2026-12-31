@@ -1,0 +1,100 @@
+:root{--base:#0f1015;--panel:#1c1e27;--rail:#14151b;--edge:#33343e;--ink:#f5f5f4;--dim:#b5b4bd;--hot:#f59e0b;--gold:#fbbf24;--mono:ui-monospace,SFMono-Regular,Consolas,monospace;color-scheme:dark}
+body,.apex-workspaces,.apex-workspaces:has(.markets){background:var(--base);color:var(--ink);min-height:100dvh}
+.terminal-head,.terminal-head nav,.terminal-head a,.terminal-mode,.terminal-brand i{display:flex;align-items:center}
+.terminal-head{min-height:60px;gap:22px;padding:9px 16px;background:#101117;border-bottom:1px solid var(--edge);justify-content:space-between}
+.terminal-head a{text-decoration:none;gap:7px;white-space:nowrap}
+.terminal-brand{font-size:18px;letter-spacing:-.7px;font-weight:800}
+.terminal-brand i{justify-content:center;width:34px;height:34px;background:linear-gradient(45deg,#f59e0b,#f97316 53%,#4f46e5);border-radius:10px;color:white}
+.terminal-brand b{color:#fb923c}
+.terminal-head nav{gap:5px;flex:1}
+.terminal-head nav a,.markets .mfilters button,.markets .mrow button,.apex-brief button,.apex-setup button{border:1px solid var(--edge);background:#161822;color:#dedde2;padding:9px 12px;border-radius:10px;font:600 12px/1.35 var(--mono);cursor:pointer}
+.terminal-head nav small{display:none}
+.terminal-head nav a:hover,.markets button:hover,.markets .mtools a:hover,.apex-brief button:hover{background:#2a2b35}
+.terminal-head nav a[aria-current],.markets :is(.mfilters,.mrow) button[aria-pressed=true],.apex-setup button[type=submit],.apex-brief button[aria-pressed=true]{background:var(--hot);color:#16130d;border-color:var(--gold);box-shadow:0 2px 9px #f59e0b19}
+.terminal-mode{gap:10px;font:11px var(--mono);white-space:nowrap;color:var(--dim)}
+.terminal-mode span,.markets .badge,.markets .desk>.mbetween small{font:700 10px var(--mono);letter-spacing:.4px;text-transform:uppercase;padding:5px 7px;border-radius:6px;color:var(--gold);background:#f59e0b10;border:1px solid #f59e0b40}
+.apex-workspaces :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.option-frame{display:block;width:100%;height:calc(100dvh - 62px);border:0}
+.apex-commodity-details{background:var(--rail);border-bottom:1px solid var(--edge);font:12px/1.6 var(--mono);color:var(--dim)}
+.apex-commodity-details summary{padding:4px 0}
+.apex-commodity-details a,.apex-brief a,.markets .pulse summary span,.markets .mtools svg,.markets .mtitle small{color:var(--gold)}
+.markets,.apex-brief,.apex-setup{padding:12px;max-width:1680px;margin:auto;color:var(--ink);font:14px/1.5 ui-sans-serif,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.markets h1,.apex-brief h1,.apex-setup h1{font-size:21px;font-weight:750;letter-spacing:-.6px;line-height:1.3}
+.markets h2,.apex-brief h2,.apex-setup h2{font-size:16px;font-weight:700;letter-spacing:-.25px}
+.markets .mtitle{padding:0 4px 10px}
+.markets .mtitle small,.markets .mfocus small,.markets .mstrip small,.apex-brief th{font:600 10px/1.6 var(--mono);text-transform:uppercase;letter-spacing:.7px}
+.markets .pulse{margin:0;border-color:var(--edge);color:var(--dim)}
+.markets .pulse summary{padding:9px 4px;font:12px var(--mono)}
+.markets .pulse summary b{color:var(--gold)}
+.markets .mstrip,.markets .mgrid,.markets .mtools{gap:12px;margin-top:12px}
+.markets .mstrip[data-group=Crypto]{grid-template-columns:repeat(3,minmax(0,1fr))}
+.markets .mstrip[data-group=MCX]{grid-template-columns:repeat(2,minmax(0,1fr))}
+.markets .mstrip button,.markets section,.markets .mtools a,.apex-brief-card,.apex-setup form,.apex-brief section{background:var(--panel);border:1px solid var(--edge);border-radius:15px}
+.markets .mstrip button{background:var(--rail);padding:12px 14px}
+.markets .mstrip button[aria-pressed=true],.markets .mitem[data-selected=true]{background:#f59e0b0e;box-shadow:inset 3px 0 var(--hot);color:var(--ink);border-color:#f59e0b66}
+.markets .mstrip strong,.markets .mprice,.markets .numbers strong,.markets .mitem button span:last-child,.markets .mohlc,.apex-brief-price{font-family:var(--mono);letter-spacing:-.35px}
+.markets .mstrip strong{font-size:18px;margin:5px 4px 0 0}
+.markets .mprice{font-size:26px;margin-top:8px}
+.markets p,.markets small,.markets .desk label,.apex-brief p,.apex-setup p{color:var(--dim)}
+.markets .mitem,.markets .mgraph,.markets .mempty,.apex-brief td,.apex-brief th{border-color:var(--edge)}
+.markets .mitem:hover{background:#292a35}
+.markets .mitem button:hover{background:transparent}
+.markets .mwatch label,.markets .numbers>div,.markets .numbers label,.markets .desk select,.markets .desk input[type=number],.apex-brief input,.apex-setup input{background:var(--rail);border-color:#41424e}
+.markets .mwatch label:focus-within{border-color:var(--gold)}
+.markets .mfilters button{padding:7px 9px;font-size:11px}
+.markets .mwatch .mfilters{gap:5px}
+.markets .mlist{max-height:64vh;scrollbar-color:#464753 var(--rail)}
+.markets .desk{margin-top:12px}
+.markets input,.apex-brief input{accent-color:var(--hot)}
+.markets .up{color:#34d399}.markets .down{color:#fb7185}
+.apex-setup,.apex-brief{max-width:1240px;padding:20px 16px}
+.apex-setup{max-width:960px}
+.apex-setup form,.apex-brief section{padding:16px;margin:12px 0 20px;align-items:end}
+.apex-setup label,.apex-brief label{font-weight:550;font-size:13px;min-width:0}
+.apex-setup input,.apex-brief input{min-height:42px}
+.apex-setup button:disabled,.apex-brief button:disabled{opacity:.5;cursor:default}
+.apex-brief section .apex-brief-card{background:var(--rail)}
+@media(max-width:1270px){.terminal-head{gap:12px;padding-inline:10px}.terminal-head nav a{padding:9px 8px;gap:5px}.terminal-mode time{display:none}}
+@media(max-width:1090px){.terminal-head nav a span,.terminal-brand b{display:none}.terminal-head nav a small{display:inline;font-size:12px}.terminal-head nav{justify-content:center}}
+@media(max-width:900px){
+ .terminal-head{min-height:50px;padding:8px 12px}.terminal-brand b,.terminal-mode time{display:inline}
+ .terminal-head nav{position:fixed;inset:auto 0 0;z-index:45;background:#101117;border-top:1px solid var(--edge);display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0;padding:4px 3px calc(4px + env(safe-area-inset-bottom))}
+ .terminal-head nav a{flex-direction:column;justify-content:center;gap:5px;padding:0;height:50px;background:transparent;border-color:transparent;border-radius:9px;color:#c2c2ca}
+ .terminal-head nav a small{font:600 clamp(9px,2.7vw,12px) system-ui}
+ .terminal-head nav svg{width:18px;height:18px}
+ .apex-workspaces{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+ .option-frame{height:calc(100dvh - 113px - env(safe-area-inset-bottom))}
+ .markets .mstrip,.markets .mgrid{gap:8px}.markets .mstrip button{padding:10px}
+ .markets .mstrip[data-group=Crypto]{grid-template-columns:1fr 1fr}
+ .markets .mstrip[data-group=Crypto] button:first-child{grid-column:span 2}
+}
+@media(max-width:760px){
+ .markets,.apex-brief,.apex-setup{padding:10px}
+ .markets .quick{position:sticky;top:0;z-index:12;display:flex;background:#101117;box-shadow:none;border-block:1px solid var(--edge);margin:10px -10px 0;padding:0}
+ .markets .quick button{min-height:44px;font:600 12px var(--mono);color:#e7e5e4}
+ .markets .quick button:focus{color:var(--gold);background:var(--panel)}
+ .markets :is(.mwatch,.mfocus,.desk){scroll-margin-top:54px}
+ .markets .mlist{max-height:230px}
+ .markets .mfilters button,.markets .mrow button{min-height:40px}
+ .markets .mstrip strong{font-size:15px;display:block}
+ .markets .mstrip small{font-size:9px}
+ .markets .pulse summary{font-size:11px;gap:5px}
+ .markets .mwatch input,.apex-setup input,.markets .desk input[type=number]{font-size:16px}
+ .markets .desk .numbers:has(label){grid-template-columns:1fr}
+ .markets .desk .numbers label{display:grid;grid-template-columns:1fr 1.5fr;align-items:center}
+ .markets .desk .numbers label input{margin:0}
+ .markets .numbers strong{font-size:13px}
+ .apex-brief section,.apex-setup form{padding:12px}
+}
+@media(max-width:380px){.terminal-mode time{display:none}.markets .mstrip small{display:none}.markets .pulse summary span{display:none}.markets .desk .mfilters button{padding:6px}}
+.markets .nextPage{background:var(--rail);color:var(--gold)}
+.india-actions>button,.india-actions>div>button{border:1px solid var(--edge);color:var(--ink);background:var(--panel);box-shadow:none;min-height:38px}
+.india-actions>button:hover,.india-actions>div>button:hover{border-color:var(--hot)}
+.india-actions svg{color:var(--gold);animation:none}
+@media(max-width:760px){
+ .india-actions{display:grid;width:100%;grid-template-columns:1fr 1fr 42px;gap:6px}
+ .india-actions>button{padding:5px;justify-content:center;min-height:42px;font-size:11px}
+ .india-actions>div{grid-row:1/3;grid-column:3}
+ .india-actions>div>button{width:42px;min-height:44px;display:grid;place-items:center}
+ .india-actions>div>div{max-width:calc(100vw - 32px)}
+}

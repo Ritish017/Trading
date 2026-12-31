@@ -3,8 +3,7 @@ APEX Quant Lab MCP Server Bridge
 ================================
 Implements Model Context Protocol (MCP) JSON-RPC over stdin/stdout.
 Allows OpenMausBot (milind-soni/OpenMausBot), Claude Code, Cursor, and mobile
-agents to natively query market data, control the NIFTY autonomous bot, and
-execute paper orders directly through conversational chat.
+agents to query the public option chain. Legacy writes are disabled.
 """
 
 import sys
@@ -19,133 +18,22 @@ logger = logging.getLogger("apex_mcp_server")
 
 BACKEND_URL = "http://127.0.0.1:8001"
 
-TOOLS = [
-    {
-        "name": "get_nifty_market_status",
-        "description": "Fetches real-time NIFTY 50 spot price, futures basis, basis velocity, PCR, IV percentile, and news sentiment score.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {},
-        },
-    },
-    {
-        "name": "get_bot_telemetry",
-        "description": "Retrieves autonomous NIFTY bot state, daily PnL, circuit breaker status, active positions, and active evolving rules.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {},
-        },
-    },
-    {
-        "name": "trigger_bot_scan",
-        "description": "Triggers an on-demand quantitative scan across spot, futures, and Greeks, returning the formulated strategy signal and execution rationale.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "force_scan": {
-                    "type": "boolean",
-                    "description": "Whether to force evaluation regardless of market hours gate.",
-                    "default": True,
-                }
-            },
-        },
-    },
-    {
-        "name": "toggle_auto_trade",
-        "description": "Arms or disarms autonomous order placement for the NIFTY bot.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "enabled": {
-                    "type": "boolean",
-                    "description": "True to arm autonomous trading, False to disarm.",
-                }
-            },
-            "required": ["enabled"],
-        },
-    },
-    {
-        "name": "synthesize_trading_rules",
-        "description": "Triggers J.A.R.V.I.S. reflection via Gemini Pro to analyze recent paper trade outcomes and synthesize new adaptive rules.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {},
-        },
-    },
-    {
-        "name": "get_option_chain",
-        "description": "Retrieves the live institutional option chain strike ladder with live LTP, Bid/Ask, and Greeks for a given symbol (e.g. 'NIFTY 50' or 'RELIANCE.NS').",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "symbol": {
-                    "type": "string",
-                    "description": "Underlying symbol, e.g. 'NIFTY 50' or 'RELIANCE.NS'.",
-                    "default": "NIFTY 50",
-                }
-            },
-        },
-    },
-    {
-        "name": "execute_paper_order",
-        "description": "Places an authoritative paper order within the ₹10,000 risk ledger.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "symbol": {"type": "string", "description": "Trading symbol (e.g. 'NIFTY24500CE')"},
-                "side": {"type": "string", "enum": ["BUY", "SELL"], "description": "Order side"},
-                "quantity": {"type": "integer", "description": "Quantity in lots/shares (standard NIFTY lot is 25)"},
-                "price": {"type": "number", "description": "Limit or market execution price in INR"},
-                "productType": {"type": "string", "enum": ["CNC", "MIS"], "default": "CNC"},
-            },
-            "required": ["symbol", "side", "quantity", "price"],
-        },
-    },
-]
-
+TOOLS = [{
+    "name":"get_option_chain",
+    "description":"Retrieve an option-chain snapshot for research.",
+    "inputSchema":{"type":"object","properties":{"symbol":{"type":"string","default":"NIFTY 50"}}},
+}]
 
 async def handle_tool_call(name: str, args: Dict[str, Any]) -> Any:
+    import re
+    if name != "get_option_chain":
+        raise ValueError("Tool disabled in read-only mode")
+    sym = args.get("symbol", "NIFTY 50")
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 .&_-]{0,55}",sym):
+        raise ValueError("Invalid symbol")
     async with httpx.AsyncClient(timeout=25.0) as client:
-        if name == "get_nifty_market_status":
-            res = await client.get(f"{BACKEND_URL}/api/nifty-bot/status")
-            news_res = await client.get(f"{BACKEND_URL}/api/news/sentiment")
-            return {
-                "bot_status": res.json() if res.status_code == 200 else {},
-                "news_sentiment": news_res.json() if news_res.status_code == 200 else {},
-            }
-
-        elif name == "get_bot_telemetry":
-            res = await client.get(f"{BACKEND_URL}/api/nifty-bot/status")
-            rules_res = await client.get(f"{BACKEND_URL}/api/nifty-bot/rules")
-            return {
-                "telemetry": res.json() if res.status_code == 200 else {},
-                "rules": rules_res.json() if rules_res.status_code == 200 else {},
-            }
-
-        elif name == "trigger_bot_scan":
-            force = args.get("force_scan", True)
-            res = await client.post(f"{BACKEND_URL}/api/nifty-bot/scan?force_scan={str(force).lower()}")
-            return res.json() if res.status_code == 200 else {"error": res.text}
-
-        elif name == "toggle_auto_trade":
-            enabled = args.get("enabled", False)
-            res = await client.post(f"{BACKEND_URL}/api/nifty-bot/toggle", json={"enabled": enabled})
-            return res.json() if res.status_code == 200 else {"error": res.text}
-
-        elif name == "synthesize_trading_rules":
-            res = await client.post(f"{BACKEND_URL}/api/nifty-bot/rules/evolve")
-            return res.json() if res.status_code == 200 else {"error": res.text}
-
-        elif name == "get_option_chain":
-            sym = args.get("symbol", "NIFTY 50")
-            res = await client.get(f"{BACKEND_URL}/api/market/option-chain/{sym}")
-            return res.json() if res.status_code == 200 else {"error": res.text}
-
-        elif name == "execute_paper_order":
-            res = await client.post(f"{BACKEND_URL}/api/paper/orders", json=args)
-            return res.json() if res.status_code in (200, 201) else {"error": res.text}
-
-        raise ValueError(f"Unknown tool: {name}")
+        res = await client.get(f"{BACKEND_URL}/api/market/option-chain/{sym}")
+        return res.json() if res.status_code == 200 else {"error":"Snapshot unavailable"}
 
 
 def process_request(line: str) -> Optional[str]:

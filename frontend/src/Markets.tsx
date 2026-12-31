@@ -131,11 +131,11 @@ export default function Markets({initial}:{initial:string}){
   useEffect(()=>{
     const ctrl=new AbortController();setBars(null);
     if(!crypto&&!external)get('market/candles/'+encodeURIComponent(ticker)+'?interval=5m&count=75&adjustment_mode=RAW',ctrl.signal)
-      .then(d=>{if(!ctrl.signal.aborted)setBars(graphData(d.candles.filter((b:any)=>b.source==='UPSTOX'||(!mcx&&b.source==='YAHOO_FINANCE'&&b.symbol===ticker&&b.adjustment_status==='RAW_EXCHANGE_PRICE'))))})
-      .catch(()=>{if(!ctrl.signal.aborted)setBars([])});
+      .then(d=>{if(!ctrl.signal.aborted)setBars({ticker,data:graphData(d.candles.filter((b:any)=>b.source==='UPSTOX'||(!mcx&&b.source==='YAHOO_FINANCE'&&b.symbol===ticker&&b.adjustment_status==='RAW_EXCHANGE_PRICE')))})})
+      .catch(()=>{if(!ctrl.signal.aborted)setBars({ticker,data:[]})});
     return ()=>ctrl.abort();
   },[ticker,version]);
-  const bars=crypto||external?current?.bars:history;
+  const bars=crypto||external?current?.bars:history?.ticker===ticker?history.data:null;
   const detail=current?.price?current:null;
   const tools=[['/expiry.html','Options lab','Build spreads and inspect expiry risk',Layers],['#today','Market briefing','Read news and market context',Newspaper],['#setup','Trading setup','Review watchlists and paper controls',ShieldCheck]] as const;
   return <main className="markets">

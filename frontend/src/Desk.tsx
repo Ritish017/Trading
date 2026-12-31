@@ -42,10 +42,10 @@ export function Desk({bars,crypto,detail,cash}:{cash:boolean,bars:any[],crypto:b
  const stats=replay(bars,seconds,cost,style,delay)
  const twice=replay(bars,seconds,cost*2,style,delay)
  const [capital,fund]=useState('100000'),[entry,price]=useState(''),[stop,loss]=useState('')
- const e=Number(entry||detail?.price),s=Number(stop),cash=Number(capital)
+ const e=Number(entry||detail?.price),s=Number(stop),budget=Number(capital)
  const unit=e-s+e*.003
- const units=Math.floor(Math.min(cash*.0025/unit,cash*.10/e))
- const ok=Number.isSafeInteger(units)&&units>0&&s>0&&s<e&&cash>0
+ const units=Math.floor(Math.min(budget*.0025/unit,budget*.10/e))
+ const ok=Number.isSafeInteger(units)&&units>0&&s>0&&s<e&&budget>0
  return <section className="desk" id="research">
  <div className="mbetween"><h2>Research desk</h2><small>SIMULATION ONLY</small></div>
  <div className="mfilters">{[['Replay',ChartNoAxesCombined],['Depth',ArrowDownUp],['Risk',ShieldCheck]].map(([name,Icon]:any)=><button key={name} aria-pressed={tab===name} onClick={()=>open(name)}><Icon size={15}/>{name}</button>)}</div>
@@ -56,7 +56,7 @@ export function Desk({bars,crypto,detail,cash}:{cash:boolean,bars:any[],crypto:b
  <div className="numbers">{cell('Completed trades',String(stats.trades.length))}{cell('Net return',stats.trades.length?pc(stats.net):'—')}{cell('Double costs',stats.trades.length&&twice?pc(twice.net):'—')}</div>
  <p>{style==='breakout'?'Enter after a close above the prior 20 highs.':'Enter after a close two standard deviations below the prior 20-bar mean.'} Hold three bars. Long only, one position at a time, full simulated allocation. Costs are illustrative.</p>
  {stats.trades.length>0&&<details><summary>Inspect simulated fills · IST</summary>{stats.trades.map((t:any)=><div className="mbetween" key={t.time}><span>{clock(t.time)}</span><span>{num(t.entry)} → {num(t.exit)}</span><strong>{pc(t.net)}</strong></div>)}</details>}
- <p>{stats.count} consecutive completed bars · Small sample. This replay cannot establish profitability.</p></>:<p>Replay needs at least 24 consecutive completed bars with valid prices. Gaps and overnight breaks reset the sample.</p>}</>}
+ <p>{stats.trades.length>0?'Max drawdown at exits '+pc(stats.drawdown)+' · ':''}{stats.count} consecutive completed bars · Small sample. This replay cannot establish profitability.</p></>:<p>Replay needs at least 24 consecutive completed bars with valid prices. Gaps and overnight breaks reset the sample.</p>}</>}
  {tab==='Depth'&&<>{book?<><div className="numbers">{cell('Best bid',num(book.bid))}{cell('Spread',book.spreadBps+' bps')}{cell('Best ask',num(book.ask))}</div>
  <div className="ladder"><small>Bid units</small><small>Bid</small><small>Ask</small><small>Ask units</small>{book.bids.map((b:number[],i:number)=><div key={i}><span>{b[1]}</span><b className="up">{num(b[0])}</b><b className="down">{num(book.asks[i][0])}</b><span>{book.asks[i][1]}</span></div>)}</div>
  <div className="depthbar"><div style={{width:book.bidShare+'%'}}/></div>

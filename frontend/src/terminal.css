@@ -87,3 +87,14 @@ body,.apex-workspaces,.apex-workspaces:has(.markets){background:var(--base);colo
  .apex-brief section,.apex-setup form{padding:12px}
 }
 @media(max-width:380px){.terminal-mode time{display:none}.markets .mstrip small{display:none}.markets .pulse summary span{display:none}.markets .desk .mfilters button{padding:6px}}
+.markets .nextPage{background:var(--rail);color:var(--gold)}
+.india-actions>button,.india-actions>div>button{border:1px solid var(--edge);color:var(--ink);background:var(--panel);box-shadow:none;min-height:38px}
+.india-actions>button:hover,.india-actions>div>button:hover{border-color:var(--hot)}
+.india-actions svg{color:var(--gold);animation:none}
+@media(max-width:760px){
+ .india-actions{display:grid;width:100%;grid-template-columns:1fr 1fr 42px;gap:6px}
+ .india-actions>button{padding:5px;justify-content:center;min-height:42px;font-size:11px}
+ .india-actions>div{grid-row:1/3;grid-column:3}
+ .india-actions>div>button{width:42px;min-height:44px;display:grid;place-items:center}
+ .india-actions>div>div{max-width:calc(100vw - 32px)}
+}
